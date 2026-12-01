@@ -59,6 +59,8 @@ object FolderUtils {
         get() = filesDir.resolve("crash").autoMk()
     val crashTempFolder: File
         get() = filesDir.resolve("crash/temp").autoMk()
+    val ledgerFolder: File
+        get() = filesDir.resolve("ledger").autoMk()
 
     val privateStoreFolder: File
         get() = app.filesDir.resolve("private-store").autoMk()

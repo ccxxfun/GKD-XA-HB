@@ -7,6 +7,10 @@ import li.gkd.app.feature.subscription.CategoryEditorRoute
 import li.gkd.app.feature.subscription.RuleExcludeEditorPage
 import li.gkd.app.feature.subscription.RuleExcludeEditorRoute
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalFocusManager
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
@@ -19,6 +23,10 @@ import li.gkd.app.feature.settings.AboutPage
 import li.gkd.app.feature.settings.AboutRoute
 import li.gkd.app.feature.log.ActionLogPage
 import li.gkd.app.feature.log.ActionLogRoute
+import li.gkd.app.feature.ledger.LedgerPage
+import li.gkd.app.feature.ledger.LedgerRoute
+import li.gkd.app.feature.ledger.LedgerSettingsPage
+import li.gkd.app.feature.ledger.LedgerSettingsRoute
 import li.gkd.app.feature.log.ActivityLogPage
 import li.gkd.app.feature.log.ActivityLogRoute
 import li.gkd.app.feature.settings.AdvancedPage
@@ -104,6 +112,8 @@ private fun NavEntryBuilder.mainRoutes() {
     entry<SubsGlobalGroupListRoute> { SubsGlobalGroupListPage(it) }
     entry<SubsGlobalGroupExcludeRoute> { SubsGlobalGroupExcludePage(it) }
     entry<ActionLogRoute> { ActionLogPage(it) }
+    entry<LedgerRoute> { LedgerPage() }
+    entry<LedgerSettingsRoute> { LedgerSettingsPage() }
     entry<ImagePreviewRoute> { ImagePreviewPage(it) }
     entry<UpsertRuleGroupRoute>(transition = NavTransitions.Modal) { UpsertRuleGroupPage(it) }
     entry<CategoryEditorRoute>(transition = NavTransitions.Modal) { CategoryEditorPage(it) }
@@ -117,7 +127,26 @@ private fun NavEntryBuilder.mainRoutes() {
 @Composable
 fun MainNavigation() {
     val mainVm = MainViewModel.requireCurrent()
-    // miuix-nav 已在栈顶变化时清理被覆盖页面的焦点，无需再次清理。
+    // 被盖住的 entry 仍然保持 composed，所以返回之后上一页的焦点不会自己交还：
+    // 在编辑器页点过输入框、返回后键盘还挂着、光标在看不见的上一页闪。
+    // 上游 miuix-nav 在 7052841 里修了这个，但那是库内私有实现，这里做应用侧等价处理。
+    //
+    // 只在「栈变浅 = 返回」时清，前进方向不能清：有 5 个页面用
+    // autoFocus(immediateFocus = true) 在进页面当帧就抢焦点（CategoryEditorPage、
+    // UpsertRuleGroupPage、RuleExcludeEditorPage、A11yScopeAppListPage、
+    // BlockA11yAppListPage），而父节点的 effect 在子节点之后执行，一起清会把它们全部打掉。
+    val focusManager = LocalFocusManager.current
+    val topKey = mainVm.backStack.lastOrNull()
+    val stackSize = mainVm.backStack.size
+    val previousTop = remember { mutableStateOf<Pair<NavKey?, Int>?>(null) }
+    DisposableEffect(topKey, stackSize) {
+        val previous = previousTop.value
+        previousTop.value = topKey to stackSize
+        if (previous != null && previous.second > stackSize && previous.first != topKey) {
+            focusManager.clearFocus()
+        }
+        onDispose { }
+    }
     NavDisplay(
         backStack = mainVm.backStack,
         onBack = mainVm::popPage,

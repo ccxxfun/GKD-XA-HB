@@ -22,7 +22,7 @@ internal data class SubscriptionBodyChange(
 /**
  * One pending transaction under the repository's writer lock. Publish complete, fsynced bodies
  * before Room commits; the old and new mtimes then determine which files to publish on restart.
- * Immutable staged links keep recovery idempotent and avoid retaining every deleted body in RAM.
+ * Immutable staged copies keep recovery idempotent and avoid retaining every deleted body in RAM.
  */
 internal class SubscriptionFileMutationJournal(
     private val root: File,
@@ -59,7 +59,7 @@ internal class SubscriptionFileMutationJournal(
                 val source = live(change.id, suffix)
                 if (!source.existsOnDisk()) return@filter false
                 source.requireRegularFile()
-                Files.createLink(before(preparing, change.id, suffix).toPath(), source.toPath())
+                copyDurably(source, before(preparing, change.id, suffix))
                 true
             }
             change.body?.let {
@@ -123,7 +123,7 @@ internal class SubscriptionFileMutationJournal(
                 Files.deleteIfExists(target.toPath())
             } else if (!target.existsOnDisk() || !Files.isSameFile(target.toPath(), source.toPath())) {
                 Files.deleteIfExists(link.toPath())
-                Files.createLink(link.toPath(), source.toPath())
+                copyDurably(source, link)
                 Files.move(link.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             }
         }
@@ -138,6 +138,16 @@ internal class SubscriptionFileMutationJournal(
     private fun File.requireRegularFile(): File {
         check(Files.isRegularFile(toPath(), NOFOLLOW_LINKS)) { "Invalid subscription file: $name" }
         return this
+    }
+
+    /** Stage durable independent copies; some Android-backed filesystems reject hard links. */
+    private fun copyDurably(source: File, target: File) {
+        source.inputStream().use { input ->
+            FileOutputStream(target).use { output ->
+                input.copyTo(output)
+                output.fd.sync()
+            }
+        }
     }
 
     private fun durableWrite(file: File, value: String) {

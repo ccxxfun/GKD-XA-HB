@@ -1,0 +1,179 @@
+package li.gkd.app.ledger
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.time.LocalDate
+
+class LedgerExportTest {
+    @Test
+    fun legacyDefaultTemplateMigratesAndAddsTheNewWord() {
+        val raw = """
+            {
+              "defaultTexts": ["旧默认"],
+              "stripTexts": ["旧剔除"],
+              "textTemplate": "今日善款 {items}，今日合计功德善款{total}元。"
+            }
+        """.trimIndent()
+
+        val migrated = decodeLedgerConfig(raw)
+
+        assertEquals(LedgerConfig.Default.textTemplate, migrated.textTemplate)
+        assertTrue(migrated.defaultTexts.contains("旧默认"))
+        assertTrue(migrated.stripTexts.contains("旧剔除"))
+        assertEquals(1, migrated.defaultTexts.count { it == "日行一善" })
+        assertEquals(1, migrated.stripTexts.count { it == "日行一善" })
+        assertTrue(migrated.oneItemPerLine)
+        assertTrue(migrated.preferRemarkAsName)
+    }
+
+    @Test
+    fun savedBuiltinLegacyTemplateAndFilenameUpgradeButCustomTemplateRemains() {
+        val legacy = LedgerConfig.Default.copy(
+            textTemplate = "今日善款\n{items}\n今日合计功德善款{total}元。",
+            emptyTemplate = "今日暂无善款。",
+            filenameTemplate = "{date}_功德善款.txt",
+        )
+        val serialized = Json { encodeDefaults = true }
+            .encodeToString(LedgerConfig.serializer(), legacy)
+        val upgraded = decodeLedgerConfig(serialized)
+        assertEquals(LedgerConfig.Default.textTemplate, upgraded.textTemplate)
+        assertEquals(LedgerConfig.Default.emptyTemplate, upgraded.emptyTemplate)
+        assertEquals(LedgerConfig.Default.filenameTemplate, upgraded.filenameTemplate)
+
+        val legacyText = "今日善款\\n{items}\\n今日合计功德善款{total}元。"
+        val custom = decodeLedgerConfig(serialized.replace(legacyText, "自定义红包：{items}"))
+        assertEquals("自定义红包：{items}", custom.textTemplate)
+    }
+
+    @Test
+    fun legacyCustomTemplateIsPreservedDuringWordListMigration() {
+        val raw = """
+            {
+              "defaultTexts": ["用户默认"],
+              "stripTexts": ["用户剔除"],
+              "textTemplate": "用户模板：{items}"
+            }
+        """.trimIndent()
+
+        val migrated = decodeLedgerConfig(raw)
+
+        assertEquals("用户模板：{items}", migrated.textTemplate)
+        assertEquals(listOf("用户默认", "日行一善"), migrated.defaultTexts)
+        assertEquals(listOf("用户剔除", "日行一善"), migrated.stripTexts)
+    }
+
+    @Test
+    fun currentSerializedConfigPreservesAnEditedWordList() {
+        val config = LedgerConfig.Default.copy(
+            defaultTexts = listOf("用户默认"),
+            stripTexts = listOf("用户剔除"),
+            oneItemPerLine = false,
+            preferRemarkAsName = false,
+            separator = " | ",
+            textTemplate = "用户模板：{items}",
+        )
+        val json = Json { encodeDefaults = true }
+        val raw = json.encodeToString(LedgerConfig.serializer(), config)
+
+        val decoded = decodeLedgerConfig(raw)
+
+        assertEquals(config, decoded)
+        assertTrue(raw.contains("\"oneItemPerLine\""))
+    }
+
+    @Test
+    fun exportNameUsesCleanRemarkButSenderPlaceholderKeepsWechatNickname() {
+        val date = LocalDate.of(2026, 11, 30)
+        val config = LedgerConfig.Default.copy(
+            itemTemplate = "{name}|{sender}|{amount}元",
+            textTemplate = "{items}\n{lines}",
+            oneItemPerLine = false,
+            separator = "、",
+        )
+        val day = LedgerRenderer.build(
+            date,
+            listOf(
+                record(1, "张三", 100, "供花", date),
+                record(2, "李四", 50, "日行一善", date),
+            ),
+            config,
+        )
+
+        assertEquals(
+            "供花|张三|1元、李四|李四|0.5元\n供花|张三|1元\n李四|李四|0.5元\n",
+            day.text,
+        )
+    }
+
+    @Test
+    fun historicalRecordUsesCurrentWordListAndWritesUtf8() {
+        val date = LocalDate.of(2026, 11, 30)
+        val record = record(
+            id = 1,
+            sender = "李东",
+            cents = 100,
+            remarkRaw = "日行一善 供花",
+            date = date,
+            storedRemark = "日行一善 供花",
+            storedDefault = false,
+        )
+        val config = LedgerConfig.Default.copy(
+            stripTexts = LedgerConfig.Default.stripTexts + "供花",
+        )
+        val day = LedgerRenderer.build(date, listOf(record), config)
+        val output = Files.createTempDirectory("ledger-export").toFile()
+        try {
+            val file = LedgerRenderer.write(output, day, config)
+            assertEquals(record, day.records.single())
+            assertEquals("李东", day.groups.single().displayName(config))
+            assertTrue(day.text.contains("李东 1元"))
+            assertFalse(day.text.contains("供花"))
+            assertEquals(day.text, String(file.readBytes(), StandardCharsets.UTF_8))
+        } finally {
+            output.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun defaultBlessingFallbackIsNotUsedAsExportName() {
+        val date = LocalDate.of(2026, 11, 30)
+        val config = LedgerConfig.Default.copy(fallbackText = "随喜")
+        val day = LedgerRenderer.build(
+            date,
+            listOf(record(1, "张三", 100, "日行一善", date)),
+            config,
+        )
+
+        assertEquals("张三", day.groups.single().displayName(config))
+        assertTrue(day.text.contains("张三 1元"))
+        assertFalse(day.text.contains("随喜 1元"))
+    }
+
+    private fun record(
+        id: Long,
+        sender: String,
+        cents: Long,
+        remarkRaw: String,
+        date: LocalDate,
+        storedRemark: String = cleanRemark(remarkRaw, LedgerConfig.Default).text,
+        storedDefault: Boolean = cleanRemark(remarkRaw, LedgerConfig.Default).isDefault,
+    ): LedgerRecord {
+        val at = date.atTime(9, 15).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return LedgerRecord(
+            id = id,
+            sender = sender,
+            amountCents = cents,
+            remarkRaw = remarkRaw,
+            remark = storedRemark,
+            remarkIsDefault = storedDefault,
+            receivedAt = at,
+            receivedDate = date.toString(),
+            rawTexts = "",
+        )
+    }
+}

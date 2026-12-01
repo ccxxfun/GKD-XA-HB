@@ -1,7 +1,6 @@
 package li.gkd.app.data.subscription
 
 import io.ktor.client.request.get
-import java.io.IOException
 import li.gkd.app.util.downloadTextBounded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +18,7 @@ import li.gkd.app.domain.rule.CategoryPolicy
 import li.gkd.app.util.LogUtils
 import li.gkd.app.util.MutexState
 import li.gkd.app.util.logNetworkFailure
+import li.gkd.app.util.NetworkUtils
 import li.gkd.app.util.client
 import li.gkd.app.util.distinctByIfAny
 import li.gkd.app.util.filterIfNotAll
@@ -51,7 +51,7 @@ object SubscriptionRepository {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                snapshotFlow.value = Loadable.Failure(sanitizeSubscriptionError(e))
+                snapshotFlow.value = Loadable.Failure(e)
                 throw e
             }
         }
@@ -91,7 +91,7 @@ object SubscriptionRepository {
                 throw e
             } catch (e: Exception) {
                 if (snapshotFlow.value !is Loadable.Ready) {
-                    snapshotFlow.value = Loadable.Failure(sanitizeSubscriptionError(e))
+                    snapshotFlow.value = Loadable.Failure(e)
                 }
                 throw e
             }
@@ -148,7 +148,7 @@ object SubscriptionRepository {
                         previous = SubscriptionSnapshot(),
                     )
                 }.exceptionOrNull()
-                if (refreshError != null) snapshotFlow.value = Loadable.Failure(sanitizeSubscriptionError(refreshError))
+                if (refreshError != null) snapshotFlow.value = Loadable.Failure(refreshError)
                 li.gkd.app.data.backup.BackupCommitResult(result, refreshError)
             }
         }
@@ -257,8 +257,8 @@ object SubscriptionRepository {
                             SubscriptionPersistence.DeleteStage.Database ->
                                 SubscriptionResult.FailureReason.DeleteData
                         },
-                        detail = safeSubscriptionErrorMessage(e),
-                        cause = sanitizeSubscriptionError(e),
+                        detail = e.message,
+                        cause = e,
                     )
                     return@withStateLock
                 }
@@ -288,41 +288,45 @@ object SubscriptionRepository {
         oldItem: SubsItem? = null,
         onStage: suspend (SubscriptionAddStage) -> Unit = {},
     ): SubscriptionResult = withContext(Dispatchers.IO) {
-        val validatedUrl = SubscriptionUrlPolicy.resolveUpdateUrl(url, null)
-            ?: return@withContext SubscriptionResult.Failure(SubscriptionResult.FailureReason.InvalidUrl)
-
         fun failure(
             reason: SubscriptionResult.FailureReason,
             detail: String? = null,
-            error: Exception? = null,
+            cause: Exception = IllegalArgumentException(reason.name),
         ): SubscriptionResult.Failure {
-            val safeError = error?.let(::sanitizeSubscriptionError)
-            oldItem?.id?.let { setSanitizedUpdateError(it, safeError ?: IllegalStateException(reason.name)) }
-            return SubscriptionResult.Failure(reason, detail ?: safeError?.message, safeError)
+            oldItem?.id?.let { setUpdateError(it, cause) }
+            return SubscriptionResult.Failure(reason, detail, cause)
         }
 
         var result: SubscriptionResult = SubscriptionResult.Busy
         val acquired = updateMutex.tryWithStateLock {
             val items = Db.subsItemDao.queryAll()
-            if (items.any { it.updateUrl == validatedUrl && it.id != oldItem?.id }) {
+            if (items.any { it.updateUrl == url && it.id != oldItem?.id }) {
                 result = failure(SubscriptionResult.FailureReason.DuplicateUrl)
                 return@tryWithStateLock
             }
             onStage(SubscriptionAddStage.Downloading)
             val text = try {
-                fetchSubscriptionText(validatedUrl, "订阅下载失败 subsId=${oldItem?.id ?: "new"}")
+                fetchSubscriptionText(url, "订阅下载失败 url=$url")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                result = failure(SubscriptionResult.FailureReason.Download, error = e)
+                result = failure(
+                    reason = SubscriptionResult.FailureReason.Download,
+                    detail = e.message,
+                    cause = e,
+                )
                 return@tryWithStateLock
             }
             onStage(SubscriptionAddStage.Parsing)
             val subscription = try {
                 RawSubscription.parse(text)
             } catch (e: Exception) {
-                LogUtils.d("订阅解析失败 subsId=${oldItem?.id ?: "new"} error=${e::class.simpleName}")
-                result = failure(SubscriptionResult.FailureReason.Parse, error = e)
+                LogUtils.d("订阅解析失败 url=$url", e)
+                result = failure(
+                    reason = SubscriptionResult.FailureReason.Parse,
+                    detail = e.message,
+                    cause = e,
+                )
                 return@tryWithStateLock
             }
             onStage(SubscriptionAddStage.Checking)
@@ -348,23 +352,22 @@ object SubscriptionRepository {
                     if (oldItem == null) {
                         val newItem = SubsItem(
                             id = subscription.id,
-                            updateUrl = validatedUrl,
+                            updateUrl = url,
                             order = if (items.isEmpty()) 1 else items.maxOf { it.order } + 1,
                         )
                         saveLocked(subscription, newItem, mustBeNew = true)
                     } else {
-                        saveLocked(subscription, urlEdit = SubscriptionPersistence.UrlEdit(oldItem, validatedUrl))
+                        saveLocked(subscription, urlEdit = SubscriptionPersistence.UrlEdit(oldItem, url))
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val safeError = sanitizeSubscriptionError(e)
-                setSanitizedUpdateError(oldItem?.id ?: subscription.id, safeError)
+                setUpdateError(oldItem?.id ?: subscription.id, e)
                 result = SubscriptionResult.Failure(
                     reason = SubscriptionResult.FailureReason.Save,
-                    detail = safeError.message,
-                    cause = safeError,
+                    detail = e.message,
+                    cause = e,
                 )
                 return@tryWithStateLock
             }
@@ -392,7 +395,7 @@ object SubscriptionRepository {
                 throw e
             } catch (e: Exception) {
                 if (snapshotFlow.value !is Loadable.Ready) {
-                    snapshotFlow.value = Loadable.Failure(sanitizeSubscriptionError(e))
+                    snapshotFlow.value = Loadable.Failure(e)
                 }
                 throw e
             }
@@ -409,10 +412,14 @@ object SubscriptionRepository {
             val entries = items.map { item ->
                 SubsEntry(item, snapshot.subscriptions[item.id])
             }
-            // Connectivity is determined by each bounded request.
+            if (entries.any { !it.subsItem.isLocal } && !NetworkUtils.isAvailable()) {
+                result = SubscriptionResult.Failure(
+                    SubscriptionResult.FailureReason.NetworkUnavailable
+                )
+                return@tryWithStateLock
+            }
             LogUtils.d("开始检测更新")
             var successCount = 0
-            var failedCount = 0
             entries.filter { !it.subsItem.isLocal }.forEach { entry ->
                 try {
                     val subscription = fetchUpdate(entry)
@@ -425,15 +432,13 @@ object SubscriptionRepository {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    failedCount++
                     setUpdateError(entry.subsItem.id, e)
-                    LogUtils.d("检测更新失败 subsId=${entry.subsItem.id} error=${e::class.simpleName}")
+                    LogUtils.d("检测更新失败", e.message)
                 }
             }
             result = SubscriptionResult.Success(
                 kind = SubscriptionResult.SuccessKind.Refreshed,
                 count = successCount,
-                failedCount = failedCount,
             )
             LogUtils.d("结束检测更新")
         }
@@ -495,7 +500,7 @@ object SubscriptionRepository {
                 subscriptions[item.id] = load(item.id)
                 errors.remove(item.id)
             } catch (e: Exception) {
-                errors[item.id] = sanitizeSubscriptionError(e)
+                errors[item.id] = e
             }
         }
         val nextSnapshot = previous.copy(
@@ -515,10 +520,6 @@ object SubscriptionRepository {
     }
 
     private fun setUpdateError(id: Long, error: Exception) {
-        setSanitizedUpdateError(id, sanitizeSubscriptionError(error))
-    }
-
-    private fun setSanitizedUpdateError(id: Long, error: Exception) {
         val snapshot = snapshotFlow.value.value ?: return
         snapshotFlow.value = Loadable.Ready(snapshot.copy(
             updateErrors = snapshot.updateErrors.toMutableMap().apply { set(id, error) },
@@ -563,8 +564,7 @@ object SubscriptionRepository {
                 logNetworkFailure("快速检测更新失败 subsId=${item.id}", e)
             }
         }
-        val updateUrl = SubscriptionUrlPolicy.resolveRefreshUrl(itemUpdateUrl, current?.updateUrl)
-            ?: throw IOException("订阅配置的更新 URL 无效")
+        val updateUrl = current?.updateUrl ?: itemUpdateUrl
         val text = try {
             fetchSubscriptionText(updateUrl, "订阅下载失败 subsId=${item.id}")
         } catch (e: CancellationException) {

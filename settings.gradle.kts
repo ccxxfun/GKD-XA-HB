@@ -8,12 +8,7 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
-        maven("https://jitpack.io") {
-            content {
-                includeGroup("com.github.getActivity")
-                includeGroup("com.github.DylanCaiCoding")
-            }
-        }
+        maven("https://jitpack.io")
         gradlePluginPortal()
     }
 }
@@ -42,11 +37,6 @@ dependencyResolutionManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
-        maven("https://jitpack.io") {
-            content {
-                includeGroup("com.github.getActivity")
-                includeGroup("com.github.DylanCaiCoding")
-            }
-        }
+        maven("https://jitpack.io")
     }
 }

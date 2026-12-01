@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import li.gkd.app.text.UiStrings
 import li.gkd.app.META
+import li.gkd.app.a11y.A11yRuntime
 import li.gkd.app.a11y.systemRecentCn
 import li.gkd.app.a11y.currentTopActivity
 import li.gkd.app.ui.app.showAccessRestrictedSettingsDialog
@@ -305,7 +306,7 @@ private fun innerForcedUpdateA11yService(disabled: Boolean) {
     if (currentAppUseA11y) {
         val service = A11yService.instance
         if (service?.isAvailable == true) {
-            service.activateRuntimeIfPreferred()
+            A11yRuntime.onA11yConnected(service)
             return
         }
         if (A11yService.isRunning.value || !PermissionStates.writeSecureSettings.stateFlow.value) return

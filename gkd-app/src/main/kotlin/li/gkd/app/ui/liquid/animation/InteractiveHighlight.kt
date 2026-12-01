@@ -6,9 +6,6 @@ package li.gkd.app.ui.liquid.animation
 
 // Adapted from Kyant0/AndroidLiquidGlass — https://github.com/Kyant0/AndroidLiquidGlass (Apache 2.0).
 
-import android.graphics.RuntimeShader
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
@@ -20,12 +17,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import li.gkd.app.ui.component.effect.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.RuntimeShader
+import top.yukonga.miuix.kmp.blur.asBrush
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 
 internal class InteractiveHighlight(
     private val animationScope: CoroutineScope,
@@ -41,8 +38,8 @@ internal class InteractiveHighlight(
 
     // Smoothstep press spot; without runtime shader support, falls back to a radialGradient
     // approximation (linear instead of S-curve falloff — barely distinguishable).
-    private val spotBrush: ((Color, Float, Offset) -> Brush)? =
-        if (isRuntimeShaderSupported()) SpotBrush() else null
+    private val spotShader: RuntimeShader? =
+        if (isRuntimeShaderSupported()) RuntimeShader(SPOT_SHADER) else null
 
     val modifier: Modifier = Modifier.drawWithContent {
         val progress = pressProgressAnimation.value
@@ -58,18 +55,28 @@ internal class InteractiveHighlight(
                 y = pos.y.coerceIn(0f, size.height),
             )
             val spotColor = Color.White.copy(alpha = 0.12f * progress)
-            drawRect(
-                brush = spotBrush?.invoke(spotColor, radius, center) ?: Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to spotColor,
-                        0.5f to spotColor,
-                        1.0f to Color.White.copy(alpha = 0f),
+            if (spotShader != null) {
+                spotShader.setColorUniform("color", spotColor)
+                spotShader.setFloatUniform("radius", radius)
+                spotShader.setFloatUniform("position", center.x, center.y)
+                drawRect(
+                    brush = spotShader.asBrush(),
+                    blendMode = BlendMode.Plus,
+                )
+            } else {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to spotColor,
+                            0.5f to spotColor,
+                            1.0f to Color.White.copy(alpha = 0f),
+                        ),
+                        center = center,
+                        radius = radius,
                     ),
-                    center = center,
-                    radius = radius,
-                ),
-                blendMode = BlendMode.Plus,
-            )
+                    blendMode = BlendMode.Plus,
+                )
+            }
         }
         drawContent()
     }
@@ -96,19 +103,6 @@ internal class InteractiveHighlight(
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
         }
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class SpotBrush : (Color, Float, Offset) -> Brush {
-    private val shader = RuntimeShader(SPOT_SHADER)
-    private val brush = ShaderBrush(shader)
-
-    override fun invoke(color: Color, radius: Float, center: Offset): Brush {
-        shader.setColorUniform("color", color.toArgb())
-        shader.setFloatUniform("radius", radius)
-        shader.setFloatUniform("position", center.x, center.y)
-        return brush
     }
 }
 

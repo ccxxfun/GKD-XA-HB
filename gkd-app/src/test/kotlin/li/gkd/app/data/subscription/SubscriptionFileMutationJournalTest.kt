@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.nio.file.Files
 
 class SubscriptionFileMutationJournalTest {
@@ -39,6 +40,32 @@ class SubscriptionFileMutationJournalTest {
             assertTrue(root.resolve("4.json").readText().contains("old"))
             assertEquals("legacy backup", root.resolve("4.json.bak").readText())
             assertEquals("legacy temp", root.resolve("4.json.new").readText())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun rollbackRestoresFromIndependentStagedCopy() = runBlocking {
+        val root = Files.createTempDirectory("subscription-independent-backup").toFile()
+        try {
+            val live = root.resolve("8.json").apply { writeText("original body") }
+            var syncCount = 0
+            val journal = SubscriptionFileMutationJournal(root) {
+                if (++syncCount == 2) throw IOException("simulate interruption after activation")
+            }
+
+            assertThrows(IOException::class.java) {
+                journal.stageAndInstall(
+                    listOf(SubscriptionBodyChange(8, 5, 6, RawSubscription(8, "new", 2))),
+                )
+            }
+
+            val staged = root.resolve(".subscription-mutation.active/before-8.json")
+            assertTrue(staged.isFile)
+            assertFalse(Files.isSameFile(live.toPath(), staged.toPath()))
+            live.writeText("changed source")
+
+            journal.recover { mapOf(8L to 5L) }
+            assertEquals("original body", live.readText())
         } finally { root.deleteRecursively() }
     }
 

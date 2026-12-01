@@ -39,7 +39,6 @@ import li.gkd.app.store.AppStore.storeFlow
 import li.gkd.app.text.UiStrings
 import li.gkd.app.ui.component.GkIcons
 import li.gkd.app.ui.component.PerfIcon
-import li.gkd.app.ui.component.effect.isRuntimeShaderSupported
 import li.gkd.app.ui.component.rememberContentReady
 import li.gkd.app.ui.component.rememberNavTransitionRunning
 import li.gkd.app.ui.liquid.IosLiquidGlassNavigationBar
@@ -55,6 +54,7 @@ import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
@@ -424,6 +424,7 @@ private fun MiuixFloatingNavScaffold(
                                         shape = floatingBarShape,
                                         blurRadius = 25f,
                                         colors = blurColors,
+                                        highlight = null,
                                     )
                                 } else {
                                     Modifier

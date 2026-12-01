@@ -1,0 +1,408 @@
+package li.gkd.app.feature.ledger
+
+import android.content.ClipData
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
+import li.gkd.app.MainActivity
+import li.gkd.app.MainViewModel
+import li.gkd.app.app
+import li.gkd.app.ledger.LedgerRecord
+import li.gkd.app.ui.component.GkAlertDialog
+import li.gkd.app.ui.component.GkPageBottomSpace
+import li.gkd.app.ui.component.GkPageScaffold
+import li.gkd.app.ui.component.GkSettingItem
+import li.gkd.app.ui.component.GkFormTextField
+import li.gkd.app.ui.component.PerfIcon
+import li.gkd.app.ui.component.PerfIconButton
+import li.gkd.app.ui.component.PreferenceGroup
+import li.gkd.app.util.ToastUtils.toast
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun LedgerPage() {
+    val mainVm = MainViewModel.requireCurrent()
+    val vm = viewModel<LedgerVm>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current as MainActivity
+    val scope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (state.rangeMode) vm.loadRange() else vm.load()
+    }
+
+    GkPageScaffold(
+        title = "红包账本",
+        navigationIcon = {
+            PerfIconButton(
+                imageVector = PerfIcon.ArrowBack,
+                contentDescription = "返回",
+                onClick = mainVm::popPage,
+            )
+        },
+        actions = {
+            PerfIconButton(
+                imageVector = PerfIcon.Autorenew,
+                contentDescription = "刷新",
+                onClick = { if (state.rangeMode) vm.loadRange() else vm.load() },
+            )
+            PerfIconButton(
+                imageVector = PerfIcon.Share,
+                contentDescription = "分享当日文件",
+                enabled = state.file != null,
+                onClick = {
+                    state.file?.let { activity.shareFile(it, "分享红包日报") }
+                },
+            )
+        },
+    ) { contentPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(contentPadding),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+        ) {
+            item(key = "date") {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            TextButton(
+                                text = "按天统计",
+                                onClick = { vm.setRangeMode(false) },
+                            )
+                            TextButton(
+                                text = "按时间段统计",
+                                onClick = { vm.setRangeMode(true) },
+                            )
+                        }
+                        if (state.rangeMode) {
+                            Text(
+                                text = "输入起止时间（本机时区，格式 yyyy-MM-dd HH:mm；结束时间不包含在区间内）",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                            )
+                            GkFormTextField(
+                                value = state.rangeStartText,
+                                onValueChange = vm::setRangeStart,
+                                label = "开始时间",
+                                placeholder = "2026-11-30 20:00",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                            )
+                            GkFormTextField(
+                                value = state.rangeEndText,
+                                onValueChange = vm::setRangeEnd,
+                                label = "结束时间",
+                                placeholder = "2026-12-01 19:00",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                            )
+                            TextButton(
+                                text = if (state.rangeLoading) "正在统计…" else "查询区间并生成文件",
+                                enabled = !state.rangeLoading,
+                                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp),
+                                onClick = vm::loadRange,
+                            )
+                            Text(
+                                text = "合计 ${state.rangeTotal} 元 · ${state.rangeRecords.size} 笔 · ${state.rangeDonorCount} 人",
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TextButton(
+                                    text = "复制区间统计",
+                                    enabled = !state.rangeLoading && state.rangeRecords.isNotEmpty(),
+                                    onClick = {
+                                        app.clipboardManager.setPrimaryClip(
+                                            ClipData.newPlainText("红包时间段统计", state.rangeText),
+                                        )
+                                        toast("红包统计已复制，可直接粘贴发送")
+                                    },
+                                )
+                                TextButton(
+                                    text = "保存到下载目录",
+                                    enabled = !state.rangeLoading && state.rangeFile != null,
+                                    onClick = {
+                                        state.rangeFile?.let { file ->
+                                            scope.launch { activity.saveFileToDownloads(file) }
+                                        }
+                                    },
+                                )
+                            }
+                            Text(
+                                text = state.rangeText.trimEnd().ifEmpty { "该时间段暂无红包" },
+                                style = MiuixTheme.textStyles.body1,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                            if (state.rangeLoading) {
+                                Text("正在读取区间记录…", style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
+                            state.rangeError?.let { error ->
+                                Text(error, style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 6.dp))
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                TextButton(
+                                    text = "前一天",
+                                    onClick = { vm.setDate(state.date.minusDays(1)) },
+                                )
+                                Text(
+                                    text = state.date.toString(),
+                                    style = MiuixTheme.textStyles.title3,
+                                )
+                                TextButton(
+                                    text = "后一天",
+                                    enabled = state.date < java.time.LocalDate.now(),
+                                    onClick = { vm.setDate(state.date.plusDays(1)) },
+                                )
+                            }
+                            TextButton(
+                                text = "复制",
+                                enabled = !state.loading && state.error == null && state.file != null,
+                                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+                                onClick = {
+                                    app.clipboardManager.setPrimaryClip(
+                                        ClipData.newPlainText("红包日报", state.text),
+                                    )
+                                    toast("日报已复制，可直接粘贴发送")
+                                },
+                            )
+                            Text(
+                                text = "合计 ${state.total} 元 · ${state.records.size} 笔 · ${state.donorCount} 人",
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            Text(
+                                text = state.text.trimEnd().ifEmpty { "暂无红包" },
+                                style = MiuixTheme.textStyles.body1,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                            if (state.loading) {
+                                Text(
+                                    text = "正在读取…",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                            state.error?.let { error ->
+                                Text(
+                                    text = error,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.rangeMode) {
+                if (state.rangeRecords.isEmpty() && !state.rangeLoading && state.rangeError == null) {
+                    item(key = "range-empty") {
+                        PreferenceGroup(title = "区间明细") {
+                            GkSettingItem(title = "该时间段没有红包", onClick = null)
+                        }
+                    }
+                } else {
+                    items(items = state.rangeRecords, key = { "range-${it.id}" }) { record ->
+                        LedgerRecordCard(
+                            record = record,
+                            onDelete = { vm.delete(record.id) },
+                            onSave = { sender, remark -> vm.updateEditableFields(record.id, sender, remark) },
+                        )
+                    }
+                }
+            } else if (state.records.isEmpty() && !state.loading && state.error == null) {
+                item(key = "empty") {
+                    PreferenceGroup(title = "红包明细") {
+                        GkSettingItem(
+                            title = "这一天还没有红包",
+                            subtitle = "请先导入并启用下方的微信规则，领取红包后会自动入账",
+                            onClick = null,
+                        )
+                    }
+                }
+            } else {
+                items(items = state.records, key = { it.id }) { record ->
+                    LedgerRecordCard(
+                        record = record,
+                        onDelete = { vm.delete(record.id) },
+                        onSave = { sender, remark -> vm.updateEditableFields(record.id, sender, remark) },
+                    )
+                }
+            }
+
+            item(key = "settings") {
+                PreferenceGroup(title = "设置") {
+                    GkSettingItem(
+                        title = "模板与文字清洗",
+                        subtitle = "祝福语优先、剔除词库、逐行导出、自动返回",
+                        onClick = { mainVm.navigatePage(LedgerSettingsRoute) },
+                    )
+                    GkSettingItem(
+                        title = "复制红包规则",
+                        subtitle = "完整微信应用规则；导入后停用旧的结算页返回规则",
+                        imageVector = PerfIcon.ContentCopy,
+                        onClick = {
+                            app.clipboardManager.setPrimaryClip(
+                                ClipData.newPlainText("GKD 红包规则", LEDGER_RULE_EXAMPLE),
+                            )
+                            toast("示例规则已复制")
+                        },
+                    )
+                    GkSettingItem(
+                        title = "保存到下载目录",
+                        subtitle = state.file?.name ?: "先生成一笔记录",
+                        imageVector = PerfIcon.Share,
+                        onClick = {
+                            state.file?.let { file ->
+                                scope.launch { activity.saveFileToDownloads(file) }
+                            }
+                        },
+                    )
+                }
+            }
+
+            item(key = "bottom") { GkPageBottomSpace(height = 32.dp) }
+        }
+    }
+}
+
+@Composable
+private fun LedgerRecordCard(
+    record: LedgerRecord,
+    onDelete: () -> Unit,
+    onSave: (sender: String, remarkRaw: String) -> Unit,
+) {
+    var showEditor by remember(record.id) { mutableStateOf(false) }
+    var sender by remember(record.id) { mutableStateOf(record.sender) }
+    var remark by remember(record.id) { mutableStateOf(record.remarkRaw) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .padding(start = 16.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${record.sender}  ${record.amount}元",
+                    style = MiuixTheme.textStyles.headline1,
+                )
+                Text(
+                    text = listOf(
+                        record.time,
+                        record.remark.ifBlank { "默认祝福语" },
+                    ).joinToString(" · "),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            PerfIconButton(
+                imageVector = PerfIcon.Edit,
+                contentDescription = "编辑昵称和祝福语",
+                onClick = {
+                    sender = record.sender
+                    remark = record.remarkRaw
+                    showEditor = true
+                },
+            )
+            PerfIconButton(
+                imageVector = PerfIcon.Delete,
+                contentDescription = "删除这条记录",
+                onClick = onDelete,
+            )
+        }
+    }
+
+    if (showEditor) {
+        GkAlertDialog(
+            onDismissRequest = { showEditor = false },
+            title = { Text("编辑红包记录") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GkFormTextField(
+                        value = sender,
+                        onValueChange = { sender = it },
+                        label = "昵称",
+                        singleLine = true,
+                        isError = sender.isBlank(),
+                        errorMessage = "昵称不能为空",
+                    )
+                    GkFormTextField(
+                        value = remark,
+                        onValueChange = { remark = it },
+                        label = "祝福语 / 备注",
+                        placeholder = "可以留空",
+                        minLines = 2,
+                    )
+                    Text(
+                        text = "金额和收款时间保持不变；保存后日报、区间统计和导出会使用新内容。",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(text = "取消", onClick = { showEditor = false })
+            },
+            confirmButton = {
+                TextButton(
+                    text = "保存",
+                    enabled = sender.isNotBlank(),
+                    onClick = {
+                        onSave(sender, remark)
+                        showEditor = false
+                    },
+                )
+            },
+        )
+    }
+}

@@ -5,6 +5,7 @@ import li.gkd.app.service.ButtonService
 import li.gkd.app.service.EventService
 import li.gkd.app.service.HttpService
 import li.gkd.app.service.StatusService
+import li.gkd.app.store.AppStore
 
 object ServiceController {
     fun setHttpEnabled(enabled: Boolean) = setEnabled(
@@ -31,7 +32,14 @@ object ServiceController {
         stop = EventService::stop,
     )
 
-    fun setStatusEnabled(enabled: Boolean) = StatusService.setEnabled(enabled)
+    fun setStatusEnabled(enabled: Boolean) {
+        setEnabled(
+            enabled = enabled,
+            start = StatusService::start,
+            stop = StatusService::stop,
+        )
+        AppStore.updateSettings { it.copy(enableStatusService = enabled) }
+    }
 
     private fun setEnabled(
         enabled: Boolean,

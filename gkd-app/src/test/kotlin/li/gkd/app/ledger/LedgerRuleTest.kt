@@ -1,0 +1,98 @@
+package li.gkd.app.ledger
+
+import kotlinx.coroutines.runBlocking
+import li.gkd.app.a11y.performRuleAction
+import li.gkd.app.a11y.lastTriggerRule
+import li.gkd.app.data.ActionResult
+import li.gkd.app.data.AppRule
+import li.gkd.app.data.ResolvedAppGroup
+import li.gkd.app.data.RuleStatus
+import li.gkd.app.data.SubscriptionInputParser
+import li.gkd.app.feature.ledger.LEDGER_RULE_EXAMPLE
+import li.gkd.db.SubsItem
+import org.junit.Assert.*
+import org.junit.Test
+
+class LedgerRuleTest {
+    @Test
+    fun importsAsAnAppOrInsideWechatAndCoversNewDetailActivity() {
+        val parser = SubscriptionInputParser.parse(LEDGER_RULE_EXAMPLE)
+        val app = parser.parseApp()
+        assertEquals("com.tencent.mm", app.id)
+        val rawGroup = parser.parseAppGroups(app.id).single()
+        val group = ResolvedAppGroup(rawGroup,
+            li.gkd.app.data.RawSubscription(id = -2, name = "Local", version = 0, apps = listOf(app)),
+            SubsItem(id = -2, enable = true, order = 0), null, app, true)
+        val ledger = AppRule(rawGroup.rules.last(), group, null)
+        assertEquals("ledger", ledger.rule.action)
+        assertEquals(1, ledger.rule.actionMaximum)
+        assertTrue(ledger.rule.preKeys.isNullOrEmpty())
+        assertTrue(ledger.rule.matchRoot == true)
+        assertNull(ledger.rule.matchTime)
+        assertTrue(ledger.matchActivity(app.id, "com.tencent.mm.plugin.luckymoney.ui.LuckyMoneyNewDetailUI"))
+        assertFalse(ledger.matchActivity(app.id, "com.tencent.mm.ui.LauncherUI"))
+        assertFalse(ledger.matchActivity("other.app", "com.tencent.mm.plugin.luckymoney.ui.LuckyMoneyNewDetailUI"))
+    }
+
+    @Test
+    fun manualResultCanBeRecordedWithoutAutomaticPrerequisite() = runBlocking {
+        val app = SubscriptionInputParser.parse(LEDGER_RULE_EXAMPLE).parseApp()
+        val rawGroup = app.groups.single()
+        val subscription = li.gkd.app.data.RawSubscription(id = -2, name = "Local", version = 0, apps = listOf(app))
+        val group = ResolvedAppGroup(rawGroup, subscription,
+            SubsItem(id = -2, enable = true, order = 0), null, app, true)
+        val rules = rawGroup.rules.map { AppRule(it, group, null) }
+        rules.forEach { it.bindGroupRules(mapOf(rawGroup to rules)) }
+        val ledger = rules.last()
+        val previous = lastTriggerRule
+        try {
+            lastTriggerRule = null
+            ledger.resetState(1000)
+            val result = performRuleAction(ledger, { true }, { 1001 }) {
+                ActionResult("ledger", true)
+            }
+            assertTrue(result!!.result)
+        } finally {
+            lastTriggerRule = previous
+        }
+    }
+
+    @Test
+    fun failedParsingKeepsQuotaForRetryAndSuccessfulWriteConsumesIt() = runBlocking {
+        val app = SubscriptionInputParser.parse(LEDGER_RULE_EXAMPLE).parseApp()
+        val rawGroup = app.groups.single()
+        val subscription = li.gkd.app.data.RawSubscription(id = -2, name = "Local", version = 0, apps = listOf(app))
+        val group = ResolvedAppGroup(rawGroup, subscription,
+            SubsItem(id = -2, enable = true, order = 0), null, app, true)
+        val rules = rawGroup.rules.map { AppRule(it, group, null) }
+        rules.forEach { it.bindGroupRules(mapOf(rawGroup to rules)) }
+        val ledger = rules.last()
+        val previous = lastTriggerRule
+        try {
+            lastTriggerRule = rules[1]
+            ledger.resetState(1000)
+            var attempts = 0
+            val failed = performRuleAction(ledger, { true }, { 1001 }) {
+                attempts++
+                ActionResult("ledger", false)
+            }
+            assertFalse(failed!!.result)
+            assertEquals(RuleStatus.StatusOk, ledger.statusAt(1002))
+            val succeeded = performRuleAction(ledger, { true }, { 1002 }) {
+                attempts++
+                ActionResult("ledger", true)
+            }
+            assertTrue(succeeded!!.result)
+            assertEquals(RuleStatus.Status1, ledger.statusAt(5000))
+            assertNull(performRuleAction(ledger, { true }, { 5000 }) {
+                attempts++
+                ActionResult("ledger", true)
+            })
+            assertEquals(2, attempts)
+            ledger.resetState(6000)
+            assertEquals(RuleStatus.StatusOk, ledger.statusAt(6000))
+        } finally {
+            lastTriggerRule = previous
+        }
+    }
+}

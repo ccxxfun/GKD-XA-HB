@@ -94,7 +94,8 @@ private val applicationInfo by lazy {
 }
 
 private fun getMetaString(key: String): String {
-    return applicationInfo.metaData.getString(key) ?: error("Missing meta-data: $key")
+    val value = applicationInfo.metaData?.get(key)
+    return value?.toString() ?: error("Missing meta-data: $key")
 }
 
 // https://github.com/android-cs/16/blob/main/packages/SettingsLib/src/com/android/settingslib/accessibility/AccessibilityUtils.java#L41
@@ -116,7 +117,8 @@ data class AppMeta(
     // REPOSITORY_URL 结尾没有斜杠，原来那种「base + "tree/…"」的拼法会直接粘成 GKD-XAtree/…
     val commitUrl = if (tagName != null) "$REPOSITORY_URL/tree/$tagName" else "$REPOSITORY_URL/commit/$commitId"
     val isGkdChannel get() = channel == "gkd"
-    val updateEnabled get() = isGkdChannel
+    // 此构建不启用应用内版本更新检测。
+    val updateEnabled get() = false
     val isBeta get() = versionName.contains("beta")
 }
 

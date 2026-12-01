@@ -53,6 +53,7 @@ import li.gkd.app.store.AppStore.actualA11yScopeAppList
 import li.gkd.app.store.AppStore.storeFlow
 import li.gkd.app.feature.log.ActionLogRoute
 import li.gkd.app.feature.log.ActivityLogRoute
+import li.gkd.app.feature.ledger.LedgerRoute
 import li.gkd.app.ui.AppConfigRoute
 import li.gkd.app.ui.PrivilegeServiceRoute
 import li.gkd.app.ui.WebViewRoute
@@ -271,6 +272,12 @@ fun useControlPage(): ScaffoldExt {
             }
 
             PreferenceGroup(title = "快捷入口") {
+                SettingItem(
+                    title = "红包账本",
+                    subtitle = "查看和管理红包记录",
+                    onClickLabel = "打开红包账本",
+                    onClick = throttle { mainVm.navigatePage(LedgerRoute) },
+                )
                 SettingItem(
                     title = "触发记录",
                     subtitle = "规则误触可定位关闭",

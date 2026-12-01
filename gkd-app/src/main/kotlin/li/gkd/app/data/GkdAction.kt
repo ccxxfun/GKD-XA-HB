@@ -2,11 +2,15 @@ package li.gkd.app.data
 
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.util.Log
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import li.gkd.app.a11y.A11yRuntime
+import li.gkd.app.ledger.LedgerStore
+import li.gkd.app.ledger.RedPacketParser
+import li.gkd.app.ledger.collectScreenTexts
 import li.gkd.app.priv.privilegeContextFlow
 import li.gkd.app.priv.toHidden
 import li.gkd.app.a11y.dispatchGestureAndAwait
@@ -30,14 +34,6 @@ data class ActionResult(
     val shell: Boolean = false,
     val position: Pair<Float, Float>? = null,
 )
-
-internal fun isFinitePosition(position: Pair<Float, Float>): Boolean = position.first.isFinite() && position.second.isFinite()
-
-internal fun resolvePositionOrFallback(
-    isExplicit: Boolean,
-    calculated: Pair<Float, Float>?,
-    fallback: Pair<Float, Float>,
-): Pair<Float, Float>? = (if (isExplicit) calculated else fallback)?.takeIf(::isFinitePosition)
 
 sealed class ActionPerformer(val action: String) {
     abstract suspend fun perform(
@@ -64,14 +60,9 @@ sealed class ActionPerformer(val action: String) {
             locationProps: RawSubscription.LocationProps,
         ): ActionResult {
             val rect = node.toHidden.boundsInScreen
-            val position = locationProps.position
-            val p = resolvePositionOrFallback(
-                isExplicit = position != null,
-                calculated = position?.calc(rect),
-                fallback = ((rect.right + rect.left) / 2f) to ((rect.bottom + rect.top) / 2f),
-            ) ?: return ActionResult(action = action, result = false)
-            val x = p.first
-            val y = p.second
+            val p = locationProps.position?.calc(rect)
+            val x = p?.first ?: ((rect.right + rect.left) / 2f)
+            val y = p?.second ?: ((rect.bottom + rect.top) / 2f)
             if (!ScreenUtils.inScreen(x, y)) {
                 return ActionResult(
                     action = action,
@@ -144,14 +135,9 @@ sealed class ActionPerformer(val action: String) {
             locationProps: RawSubscription.LocationProps,
         ): ActionResult {
             val rect = node.toHidden.boundsInScreen
-            val position = locationProps.position
-            val p = resolvePositionOrFallback(
-                isExplicit = position != null,
-                calculated = position?.calc(rect),
-                fallback = ((rect.right + rect.left) / 2f) to ((rect.bottom + rect.top) / 2f),
-            ) ?: return ActionResult(action = action, result = false)
-            val x = p.first
-            val y = p.second
+            val p = locationProps.position?.calc(rect)
+            val x = p?.first ?: ((rect.right + rect.left) / 2f)
+            val y = p?.second ?: ((rect.bottom + rect.top) / 2f)
             // 某些系统的 ViewConfiguration.getLongPressTimeout() 返回 300 , 这将导致触发普通的 click 事件
             if (!ScreenUtils.inScreen(x, y)) {
                 return ActionResult(
@@ -222,6 +208,52 @@ sealed class ActionPerformer(val action: String) {
         }
     }
 
+    /**
+     * 红包入账：读取当前窗口文本，解析发送人/金额/备注，写入本地账本并生成当日文件。
+     *
+     * 规则示例见 LedgerPage 的“复制自动领取入账规则”。仅从领取结果头部提取发送人和本人金额，
+     * 兼容姓名、后缀、金额与单位拆分的节点。解析失败返回 false，等待后续页面更新重试。
+     */
+    data object Ledger : ActionPerformer("ledger") {
+        override suspend fun perform(
+            node: AccessibilityNodeInfo,
+            locationProps: RawSubscription.LocationProps,
+        ): ActionResult {
+            val config = runCatching { LedgerStore.config() }.getOrNull()
+                ?: return ActionResult(action = action, result = false)
+            val texts = runCatching { collectScreenTexts(node) }.getOrNull()
+                ?: return ActionResult(action = action, result = false)
+            val packet = RedPacketParser.parse(texts, config)
+            if (packet == null) {
+                Log.w("GkdLedger", "红包页面解析失败，屏幕文本=${texts.joinToString(" | ")}")
+                return ActionResult(action = action, result = false)
+            }
+            Log.i(
+                "GkdLedger",
+                "解析红包成功：sender=${packet.sender}, amountCents=${packet.amountCents}, remark=${packet.remark}",
+            )
+            val result = LedgerStore.record(packet, config)
+            if (!result.accepted) {
+                if (result.error != null) {
+                    Log.e("GkdLedger", "红包入账失败: ${result.error}")
+                }
+                return ActionResult(action = action, result = false)
+            }
+            if (result.error != null) {
+                Log.w("GkdLedger", result.error)
+            }
+            Log.i(
+                "GkdLedger",
+                "红包入账完成：added=${result.added}, count=${result.day?.count}, total=${result.day?.total}",
+            )
+            if (config.autoBack) {
+                delay(350.milliseconds)
+                A11yRuntime.performActionBack()
+            }
+            return ActionResult(action = action, result = true)
+        }
+    }
+
     data object Swipe : ActionPerformer("swipe") {
         override suspend fun perform(
             node: AccessibilityNodeInfo,
@@ -232,11 +264,8 @@ sealed class ActionPerformer(val action: String) {
                 action = action,
                 result = false,
             )
-            if (!swipeArg.isValid) return ActionResult(action = action, result = false)
-            val startP = swipeArg.start.calc(rect)?.takeIf(::isFinitePosition)
-            val endP = swipeArg.end?.let { end ->
-                end.calc(rect) ?: return ActionResult(action = action, result = false)
-            } ?: startP
+            val startP = swipeArg.start.calc(rect)
+            val endP = swipeArg.end?.calc(rect) ?: startP
             if (startP == null || endP == null) {
                 return ActionResult(
                     action = action,
@@ -300,6 +329,7 @@ sealed class ActionPerformer(val action: String) {
                 LongClick,
                 Back,
                 None,
+                Ledger,
                 Swipe,
             )
         }

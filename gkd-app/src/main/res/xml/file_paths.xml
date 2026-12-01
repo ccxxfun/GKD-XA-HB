@@ -1,4 +1,10 @@
 <paths>
+    <files-path
+        name="files_path"
+        path="." />
+    <external-files-path
+        name="external_files_path"
+        path="." />
     <cache-path
         name="cache_path"
         path="." />

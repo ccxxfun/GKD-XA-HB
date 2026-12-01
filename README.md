@@ -24,9 +24,9 @@
 
 | | 做法 |
 | ---- | ---- |
-| **底座** | 使用模块拆分、`li.gkd.app.*`、Room 与 Ktor；导航使用 miuix-nav，并按兼容性选择性同步 GKD 上游 |
+| **底座** | 使用模块拆分、`li.gkd.app.*`、Room 与 Ktor；导航使用 miuix-nav，并按兼容性选择性同步上游 |
 | **界面层** | 不采用上游 UI，而是把**旧版 MIUIX 渲染层原样「翻译」**到新底座上（`Gk*` 骨架 + `Perf*` 组件） |
-| **业务逻辑** | 保留本分支 AI 与 MIUIX 交互；对 GKD 与 gkd-plus 的相关更新逐项评估、适配并补充回归测试 |
+| **业务逻辑** | 保留本分支 AI 与 MIUIX 交互，逐项审查上游实现并补充回归测试 |
 
 换句话说：**你看到的还是老界面，跑的是新内核。**
 
@@ -48,6 +48,7 @@
 | ---- | ---- |
 | **AI 生成规则（多服务商）** | 新增「AI 服务商」列表页，可同时保存多套协议 / 地址 / 密钥 / 模型池，点选圆点即切换当前服务商 |
 | **服务商详情页签** | 拆成「配置 / 模型」两页：Base URL、API Key（可显隐）、端点模式（Chat Completions / Responses）、`anthropic-version`、自定义请求头、系统提示词与生成参数 |
+| **善款账本（内置）** | 新增规则动作 `ledger`：在红包领取结果页提取发送人 / 金额 / 备注，清洗后写入 SQLite，按天生成可自定义模板的文本；详见 [docs/ledger.md](docs/ledger.md) |
 | **模型管理** | 支持远端拉取并按 Model ID 合并、关键字搜索、多选批量删除、逐个编辑上下文长度与思考标记 |
 | **测试连接** | 直接读取远端 `/models` 并把返回模型并入列表，结果行内即时反馈 |
 | **自动迁移** | 首次启动把旧的单份 AI 配置迁移为一个服务商，无需重填 |
@@ -77,10 +78,9 @@
 | 项目 | 说明 |
 | ---- | ---- |
 | 本仓库 | [84593320z/GKD-XA](https://github.com/84593320z/GKD-XA) |
-| 当前上游 | [gkd-kit/gkd](https://github.com/gkd-kit/gkd) |
-| AI 生成规则上游 | [fjjzy/gkd-plus](https://github.com/fjjzy/gkd-plus)（GPL-3.0） |
-| 同步范围 | 仅跟进 GKD 与 gkd-plus；gkd-miuix 仅为历史代码来源 |
-| 同步策略 | 按兼容性选择性吸收两个上游的变更 |
+| 直接来源 | [hanchuan8/gkd-miuix](https://github.com/hanchuan8/gkd-miuix)（本融合版在其基础上开发） |
+| 上游 | [gkd-kit/gkd](https://github.com/gkd-kit/gkd) |
+| AI 生成规则 | 移植自 [fjjzy/gkd-plus](https://github.com/fjjzy/gkd-plus)（GPL-3.0） |
 | 文档 / 选择器说明 | 仍可参考 <https://gkd.li> |
 | 订阅规则 | 兼容 GKD 订阅格式，可使用社区订阅 |
 
@@ -114,13 +114,13 @@
 
 ## 开源致谢
 
-本项目基于 [GKD](https://github.com/gkd-kit/gkd)（GPL-3.0）并融合 [gkd-plus](https://github.com/fjjzy/gkd-plus)（GPL-3.0）的 AI 规则功能，沿用本项目 MIUIX 界面设计，并使用了下列开源项目（不完全列表）：
+本项目在 [GKD](https://github.com/gkd-kit/gkd)（GPL-3.0）与 [hanchuan8/gkd-miuix](https://github.com/hanchuan8/gkd-miuix)（GPL-3.0）基础上开发，并使用了下列开源项目（不完全列表）：
 
 | 项目 | 说明 | 链接 |
 | ---- | ---- | ---- |
 | **compose-miuix-ui** | MIUIX 风格 Compose 组件 / Preference / Icons / Blur | [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) |
 | **GKD** | 核心自动化、选择器与订阅能力 | [gkd-kit/gkd](https://github.com/gkd-kit/gkd) |
-| **gkd-miuix** | 历史代码来源；当前不再作为同步上游 | [hanchuan8/gkd-miuix](https://github.com/hanchuan8/gkd-miuix) |
+| **gkd-miuix** | 本融合版的直接来源 | [hanchuan8/gkd-miuix](https://github.com/hanchuan8/gkd-miuix) |
 | **gkd-plus** | AI 生成规则与 AI 配置入口 | [fjjzy/gkd-plus](https://github.com/fjjzy/gkd-plus) |
 | Jetpack Compose | UI 框架 | [androidx/compose](https://developer.android.com/jetpack/compose) |
 | AndroidX / Room | 应用基础组件与本地数据库 | [AndroidX](https://developer.android.com/jetpack) |
@@ -140,4 +140,8 @@
 
 第三方订阅可参考：<https://github.com/topics/gkd-subscription>
 
+## 反馈
 
+问题与建议请提交到本仓库 Issues：
+
+<https://github.com/84593320z/GKD-XA/issues>

@@ -74,7 +74,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
-import li.gkd.app.ui.component.effect.isRuntimeShaderSupported
 import li.gkd.app.ui.liquid.animation.DampedDragAnimation
 import li.gkd.app.ui.liquid.animation.InteractiveHighlight
 import kotlinx.coroutines.launch
@@ -85,13 +84,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.highlight.BloomStroke
+import top.yukonga.miuix.kmp.blur.highlight.Highlight
+import top.yukonga.miuix.kmp.blur.highlight.LightPosition
+import top.yukonga.miuix.kmp.blur.highlight.LightSource
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.material.EdgeLightSource
-import top.yukonga.miuix.kmp.material.EdgePeak
-import top.yukonga.miuix.kmp.material.EdgeStroke
-import top.yukonga.miuix.kmp.material.drawEdgeStroke
-import top.yukonga.miuix.kmp.material.sensor.rememberDeviceTilt
+import top.yukonga.miuix.kmp.blur.sensor.rememberDeviceTilt
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.Platform
@@ -107,16 +106,27 @@ import kotlin.math.sin
 
 private val LocalIosTabScale = staticCompositionLocalOf { { 1f } }
 
-private val iosIndicatorSpecular = EdgeStroke(
+private val iosIndicatorSpecular: Highlight = Highlight(
     width = 1.dp,
-    bevel = 2.dp,
-    color = Color.White.copy(alpha = 0.12f),
-    primary = EdgeLightSource(0.5f, -0.3f, -0.05f, intensity = 1f),
-    secondary = EdgeLightSource(0.5f, 0.8f, -0.5f, intensity = 0.4f),
-    peak = EdgePeak.Axial,
+    alpha = 1f,
+    style = BloomStroke(
+        color = Color.White.copy(alpha = 0.12f),
+        innerBlurRadius = 2.0.dp,
+        primaryLight = LightSource(
+            position = LightPosition(0.5f, -0.3f, -0.05f),
+            color = Color.White,
+            intensity = 1f,
+        ),
+        secondaryLight = LightSource(
+            position = LightPosition(0.5f, 0.8f, -0.5f),
+            color = Color.White,
+            intensity = 0.4f,
+        ),
+        dualPeak = true,
+    ),
 )
 
-// Mirrors the edge stroke shader's LIGHT_REF.
+// Mirrors HighlightStyle.kt's LIGHT_REF — keep in sync.
 private const val LIGHT_REF_X = 0.5f
 private const val LIGHT_REF_Y = 0.7f
 private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f // |g_xy| > 0.1, ≈ 6° tilt
@@ -133,14 +143,13 @@ private const val GRAVITY_ANGLE_STEP_RAD = (3.0 * PI / 180.0).toFloat()
  * quantization-step crossings.
  */
 @Composable
-private fun rememberQuantizedGravityAngle(enabled: Boolean): State<Float> {
-    // Compose only while glass is active so disabling it disposes the sensor observer.
-    val tiltState = if (enabled) rememberDeviceTilt() else null
+private fun rememberQuantizedGravityAngle(): State<Float> {
+    val tiltState = rememberDeviceTilt()
     return remember(tiltState) {
         derivedStateOf {
-            val tilt = tiltState?.value
-            val gx = tilt?.gravityX ?: 0f
-            val gy = tilt?.gravityY ?: 0f
+            val tilt = tiltState.value
+            val gx = tilt.gravityX
+            val gy = tilt.gravityY
             val gMagSq = gx * gx + gy * gy
             if (gMagSq > GRAVITY_DIR_THRESHOLD_SQ) {
                 (atan2(gy, gx) / GRAVITY_ANGLE_STEP_RAD).roundToInt() * GRAVITY_ANGLE_STEP_RAD
@@ -153,23 +162,33 @@ private fun rememberQuantizedGravityAngle(enabled: Boolean): State<Float> {
 }
 
 /**
- * Rotates the two axial lights in opposite directions to preserve the two-peak sweep.
- * Read the cached stroke only in the draw phase, not in composition.
+ * [base] with its `dualPeak` primary light rotated to the gravity angle plus [extraDegrees].
+ * Read `.value` only at draw time (see [rememberQuantizedGravityAngle]); the rotated copy is
+ * cached, re-allocating only when the angle crosses a quantization step.
  */
 @Composable
-private fun rememberGravityRotatedStroke(
-    base: EdgeStroke,
-    gravityAngle: State<Float>,
+private fun rememberGravityRotatedHighlight(
+    base: Highlight,
     extraDegrees: Float,
-): State<EdgeStroke> = remember(gravityAngle, base, extraDegrees) {
-    derivedStateOf {
-        val rad = gravityAngle.value + (extraDegrees * PI / 180.0).toFloat()
-        val x = cos(rad)
-        val y = sin(rad)
-        base.copy(
-            primary = base.primary.copy(x = LIGHT_REF_X + x, y = LIGHT_REF_Y + y),
-            secondary = base.secondary.copy(x = LIGHT_REF_X - x, y = LIGHT_REF_Y - y),
-        )
+): State<Highlight> {
+    val gravityAngle = rememberQuantizedGravityAngle()
+    return remember(gravityAngle, base, extraDegrees) {
+        derivedStateOf {
+            val baseStyle = base.style as BloomStroke
+            val basePrimary = baseStyle.primaryLight
+            val rad = gravityAngle.value + (extraDegrees * PI / 180.0).toFloat()
+            base.copy(
+                style = baseStyle.copy(
+                    primaryLight = basePrimary.copy(
+                        position = LightPosition(
+                            x = LIGHT_REF_X + cos(rad),
+                            y = LIGHT_REF_Y + sin(rad),
+                            z = basePrimary.position.z,
+                        ),
+                    ),
+                ),
+            )
+        }
     }
 }
 
@@ -188,8 +207,7 @@ fun IosLiquidGlassNavigationBar(
     val accentColor = MiuixTheme.colorScheme.primary
     val tabContentColor = MiuixTheme.colorScheme.onSurface
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
-    val glassBackdrop = if (isBlurActive && isRuntimeShaderSupported()) backdrop else null
-    val containerColor = if (glassBackdrop != null) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
+    val containerColor = if (isBlurActive) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
 
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
@@ -302,11 +320,11 @@ fun IosLiquidGlassNavigationBar(
         )
     }
 
-    val gravityAngle = rememberQuantizedGravityAngle(enabled = glassBackdrop != null)
-    val baseStroke = rememberGravityRotatedStroke(iosIndicatorSpecular, gravityAngle, extraDegrees = -45f)
-    val pillStroke = rememberGravityRotatedStroke(iosIndicatorSpecular, gravityAngle, extraDegrees = 90f)
+    // Read .value only inside highlight lambdas (draw phase), never in composition.
+    val baseHighlight = rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = -45f)
+    val pillHighlight = rememberGravityRotatedHighlight(iosIndicatorSpecular, extraDegrees = 90f)
 
-    val combinedBackdrop = glassBackdrop?.let { rememberCombinedBackdrop(it, tabsBackdrop) }
+    val combinedBackdrop = backdrop?.let { rememberCombinedBackdrop(it, tabsBackdrop) }
 
     val navBarBottomPadding = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     val bottomPaddingValue = when (platform()) {
@@ -398,9 +416,9 @@ fun IosLiquidGlassNavigationBar(
                             ),
                         )
                         .then(
-                            if (glassBackdrop != null) {
+                            if (isBlurActive && backdrop != null) {
                                 Modifier.drawBackdrop(
-                                    backdrop = glassBackdrop,
+                                    backdrop = backdrop,
                                     shape = { pillShape },
                                     effects = {
                                         // Reserve lens refraction and press-scale reach before blur() reads it.
@@ -415,9 +433,7 @@ fun IosLiquidGlassNavigationBar(
                                             refractionAmount = 18.dp.toPx(),
                                         )
                                     },
-                                    onDrawFront = {
-                                        drawEdgeStroke(shape = pillShape, stroke = baseStroke.value, alpha = 0.55f)
-                                    },
+                                    highlight = { baseHighlight.value.copy(alpha = 0.55f) },
                                     layerBlock = {
                                         val width = size.width.coerceAtLeast(1f)
                                         val s = lerp(1f, 1f + 16.dp.toPx() / width, dampedDrag.pressProgress)
@@ -432,7 +448,7 @@ fun IosLiquidGlassNavigationBar(
                             },
                         )
                         .then(
-                            if (glassBackdrop != null) {
+                            if (isBlurActive) {
                                 interactiveHighlight.modifier.then(interactiveHighlight.gestureModifier)
                             } else {
                                 Modifier
@@ -446,7 +462,7 @@ fun IosLiquidGlassNavigationBar(
                 )
             }
 
-            if (glassBackdrop != null) {
+            if (isBlurActive && backdrop != null) {
                 CompositionLocalProvider(
                     LocalIosTabScale provides { lerp(1f, 1.2f, dampedDrag.pressProgress) },
                     LocalContentColor provides accentColor,
@@ -458,7 +474,7 @@ fun IosLiquidGlassNavigationBar(
                             .layerBackdrop(tabsBackdrop)
                             .graphicsLayer { translationX = panelOffset }
                             .drawBackdrop(
-                                backdrop = glassBackdrop,
+                                backdrop = backdrop,
                                 shape = { pillShape },
                                 effects = {
                                     vibrancy()
@@ -481,7 +497,7 @@ fun IosLiquidGlassNavigationBar(
 
             if (tabWidthPx > 0f) {
                 val tabWidthDp = with(density) { tabWidthPx.toDp() }
-                if (combinedBackdrop != null) {
+                if (isBlurActive && combinedBackdrop != null) {
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 4.dp)
@@ -502,13 +518,7 @@ fun IosLiquidGlassNavigationBar(
                                         chromaticAberration = 0.35f,
                                     )
                                 },
-                                onDrawFront = {
-                                    drawEdgeStroke(
-                                        shape = pillShape,
-                                        stroke = pillStroke.value,
-                                        alpha = 0.75f * dampedDrag.pressProgress,
-                                    )
-                                },
+                                highlight = { pillHighlight.value.copy(alpha = 0.75f * dampedDrag.pressProgress) },
                                 layerBlock = {
                                     scaleX = dampedDrag.scaleX
                                     scaleY = dampedDrag.scaleY

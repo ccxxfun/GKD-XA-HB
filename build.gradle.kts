@@ -27,7 +27,6 @@ plugins {
 
 object Cfg {
     val compileSdk get() = 37
-    val compileSdkMinor get() = 2
     val buildToolsVersion get() = "37.0.0"
     val minSdk get() = 26
     val targetSdk get() = compileSdk
@@ -75,7 +74,6 @@ subprojects {
     plugins.withType<AppPlugin> {
         extensions.getByType(ApplicationExtension::class.java).apply {
             compileSdk = Cfg.compileSdk
-            compileSdkMinor = Cfg.compileSdkMinor
             buildToolsVersion = Cfg.buildToolsVersion
             defaultConfig {
                 minSdk = Cfg.minSdk
@@ -90,7 +88,6 @@ subprojects {
     plugins.withType<LibraryPlugin> {
         extensions.getByType(LibraryExtension::class.java).apply {
             compileSdk = Cfg.compileSdk
-            compileSdkMinor = Cfg.compileSdkMinor
             buildToolsVersion = Cfg.buildToolsVersion
             defaultConfig {
                 minSdk = Cfg.minSdk

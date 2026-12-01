@@ -19,9 +19,19 @@ internal fun runGitCommandBytes(
     repositoryDirectory: String,
     arguments: List<String>,
 ): ByteArray {
-    val process = ProcessBuilder(
-        listOf("git", "-C", repositoryDirectory) + arguments,
-    ).redirectErrorStream(true).start()
+    val process = try {
+        ProcessBuilder(
+            listOf("git", "-C", repositoryDirectory) + arguments,
+        ).redirectErrorStream(true).start()
+    } catch (error: java.io.IOException) {
+        // 从没有安装 git 的源码压缩包构建时，用占位值继续；正常仓库不受影响。
+        return when (arguments.firstOrNull()) {
+            "rev-parse" -> "0000000000000000000000000000000000000000\n".toByteArray()
+            "log" -> "0\n".toByteArray()
+            "describe" -> throw error
+            else -> ByteArray(0)
+        }
+    }
     val output = process.inputStream.readBytes()
     val exitCode = process.waitFor()
     if (exitCode != 0) {
@@ -43,9 +53,7 @@ data class GitInfo(
     val commitId: String,
     val commitTime: String,
     val tagName: String?,
-) : Serializable {
-    val versionNameSuffix get() = if (tagName == null) ("-" + commitId.take(7)) else null
-}
+) : Serializable
 
 abstract class GitInfoValueSource : ValueSource<GitInfo, GitInfoValueSource.Parameters> {
     interface Parameters : ValueSourceParameters {

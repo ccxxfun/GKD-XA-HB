@@ -36,8 +36,6 @@ abstract class GenerateUiStringsTask : DefaultTask() {
             appendLine("object UiStrings {")
             for (index in 0 until nodes.length) {
                 val node = nodes.item(index) as Element
-                // Platform labels can have build-variant suffixes; read those through R.string.
-                if (node.hasAttribute("debug_suffix")) continue
                 val name = node.getAttribute("name")
                 require(name.matches(Regex("[a-z][a-z0-9_]*"))) { "Invalid string name: $name" }
                 val value = decodeAndroidString(node.textContent)

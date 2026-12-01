@@ -64,7 +64,13 @@ abstract class GenerateSourcePathsTask : DefaultTask() {
     @TaskAction
     fun generate() {
         val paths = sourcePaths.get()
-        require(paths.isNotEmpty()) { "No tracked Kotlin source files found" }
+        if (paths.isEmpty()) {
+            // 无 git 的源码包构建：没有 tracked 清单，写空文件让构建继续。
+            outputDirectory.file("source-paths.txt").get().asFile.writeText("", Charsets.UTF_8)
+            writeWorkingTreeReport(emptyList())
+            writeWorkingTreeSnapshot(emptyList())
+            return
+        }
         require(paths == paths.sorted()) { "Kotlin source paths must be sorted" }
         require(paths.size == paths.distinct().size) { "Duplicate Kotlin source paths found" }
         require(paths.none { '\r' in it || '\n' in it || '\\' in it }) {

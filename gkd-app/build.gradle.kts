@@ -9,11 +9,9 @@ import li.gkd.gradle.GenerateUiStringsTask
 import li.gkd.gradle.buildProperty
 import li.gkd.gradle.configureBuildAssets
 import li.gkd.gradle.gitInfo
-import li.gkd.gradle.readDebugSuffixResources
 import li.gkd.gradle.releaseBuildKey
 
 val gitInfo = project.gitInfo
-val debugSuffixResources = project.readDebugSuffixResources()
 
 plugins {
     alias(libs.plugins.android.application)
@@ -28,8 +26,9 @@ android {
     namespace = "li.gkd.app"
     defaultConfig {
         applicationId = "li.songe.gkdx"
-        versionCode = 160
-        versionName = "1.5.9"
+        versionCode = 162
+        versionName = "1.5.11"
+        testInstrumentationRunner = "li.gkd.app.ledger.LedgerSmokeInstrumentation"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -88,7 +87,6 @@ android {
     buildTypes {
         all {
             vcsInfo.include = false
-            versionNameSuffix = gitInfo.versionNameSuffix
         }
         release {
             isMinifyEnabled = true
@@ -118,9 +116,6 @@ android {
             signingConfig = gkdSigningConfig
             applicationIdSuffix = ".debug"
             resValue("color", "better_black", "#FF5D92")
-            for ((name, value) in debugSuffixResources) {
-                resValue("string", name, value)
-            }
         }
     }
     productFlavors {
