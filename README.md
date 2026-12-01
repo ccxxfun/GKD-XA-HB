@@ -140,8 +140,4 @@
 
 第三方订阅可参考：<https://github.com/topics/gkd-subscription>
 
-## 反馈
 
-问题与建议请提交到本仓库 Issues：
-
-<https://github.com/84593320z/GKD-XA/issues>
