@@ -26,8 +26,8 @@ android {
     namespace = "li.gkd.app"
     defaultConfig {
         applicationId = "li.songe.gkdx"
-        versionCode = 162
-        versionName = "1.5.11"
+        versionCode = 164
+        versionName = "1.5.13"
         testInstrumentationRunner = "li.gkd.app.ledger.LedgerSmokeInstrumentation"
 
         vectorDrawables {
@@ -61,9 +61,10 @@ android {
 
 
     val gkdStoreFile = buildProperty("GKD_STORE_FILE").orNull
+        ?: "signing/gkd-upload.jks".takeIf { rootProject.file(it).isFile }
     val gkdSigningConfig = if (gkdStoreFile != null) {
         signingConfigs.create("gkd") {
-            storeFile = file(gkdStoreFile)
+            storeFile = rootProject.file(gkdStoreFile)
             storePassword = buildProperty("GKD_STORE_PASSWORD").orNull
             keyAlias = buildProperty("GKD_KEY_ALIAS").orNull
             keyPassword = buildProperty("GKD_KEY_PASSWORD").orNull

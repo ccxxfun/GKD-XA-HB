@@ -14,6 +14,8 @@ import li.gkd.app.data.subscription.SubscriptionBodyChange
 import li.gkd.app.data.subscription.SubscriptionFileStore
 import li.gkd.app.data.subscription.SubscriptionPersistence
 import li.gkd.app.data.subscription.SubscriptionRepository
+import li.gkd.app.ledger.LedgerConfig
+import li.gkd.app.ledger.LedgerStore
 import li.gkd.app.data.subscription.nextSubscriptionMtime
 import li.gkd.app.store.AppStore
 import li.gkd.app.text.UiStrings
@@ -32,6 +34,7 @@ private data class PreparedBackup(
     val dbData: SubscriptionConfigSnapshot?,
     val storeEntries: Map<String, String>,
     val subscriptions: List<RawSubscription>,
+    val ledgerConfig: LedgerConfig?,
 )
 
 object BackupManager {
@@ -56,6 +59,7 @@ object BackupManager {
                     snapshot.subscriptions.values.forEach { subs ->
                         put("subscription/${subs.id}.json", json.encodeToString(subs))
                     }
+                    put("store/gongde_ledger.json", LedgerStore.encodeConfig())
                 }
             }
         }
@@ -190,7 +194,9 @@ object BackupManager {
     private suspend fun applyPreparedBackup(prepared: PreparedBackup): BackupCommitResult<Int> =
         SubscriptionRepository.withBackupTransaction(prepared.subscriptions) { archivedSubscriptions ->
             AppStore.withBackupRestore(prepared.storeEntries) {
-                val skipped = SubscriptionPersistence.withBodyTransaction { journal ->
+                val ledgerBackup = LedgerStore.captureConfigBackupState()
+                try {
+                    val skipped = SubscriptionPersistence.withBodyTransaction { journal ->
                     val current = Db.subscriptionConfigStore.capture()
                     val plan = planSubscriptionRestore(
                         database = completeSubscriptionMetadata(prepared.dbData, archivedSubscriptions),
@@ -229,7 +235,13 @@ object BackupManager {
                     })
                     plan.skippedOrphanConfigs + skippedConfigs
                 }
-                skipped
+                    prepared.ledgerConfig?.let(LedgerStore::saveConfig)
+                    skipped
+                } catch (error: Throwable) {
+                    runCatching { LedgerStore.restoreConfigBackupState(ledgerBackup) }
+                        .exceptionOrNull()?.let(error::addSuppressed)
+                    throw error
+                }
             }
         }
 
@@ -246,6 +258,12 @@ object BackupManager {
                 val file = unzipDir.resolve("store/$filename")
                 if (!file.exists() || !file.isFile) return@mapNotNull null
                 filename to file.readText()
+            }
+            val ledgerFile = unzipDir.resolve("store/gongde_ledger.json")
+            val ledgerConfig = if (ledgerFile.isFile) {
+                withContext(Dispatchers.Default) { LedgerStore.decodeConfigBackup(ledgerFile.readText()) }
+            } else {
+                null
             }
             val subsDir = unzipDir.resolve("subscription")
             val subscriptions = if (subsDir.exists() && subsDir.isDirectory) {
@@ -272,6 +290,7 @@ object BackupManager {
                 dbData = dbData,
                 storeEntries = storeEntries.toMap(),
                 subscriptions = subscriptions,
+                ledgerConfig = ledgerConfig,
             )
         }
 }

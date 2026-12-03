@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   build:
+    # Fork PRs do not receive Actions secrets. They still build a CI-signed APK.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -35,9 +36,24 @@ jobs:
           python3 gkd-priv-ui/tools/verify_fork.py
           chmod +x ./gradlew
           ./gradlew gkd-priv-ui:testDebugUnitTest gkd-app:testGkdDebugUnitTest gkd-selector:jvmTest gkd-db:jvmTest --stacktrace
-      - name: Build optimized verification APK
-        # PR and branch CI never receive signing credentials. The tag pipeline signs releases.
-        run: ./gradlew gkd-app:assembleGkdPerf --stacktrace
+      - name: Build performance APK with the repository signing key
+        if: github.event_name != 'pull_request'
+        env:
+          GKD_STORE_FILE_BASE64: ${{ secrets.GKD_STORE_FILE_BASE64 }}
+          GKD_STORE_PASSWORD: ${{ secrets.GKD_STORE_PASSWORD }}
+          GKD_KEY_ALIAS: ${{ secrets.GKD_KEY_ALIAS }}
+          GKD_KEY_PASSWORD: ${{ secrets.GKD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${GKD_STORE_FILE_BASE64:?Add the fixed local keystore as Actions secret GKD_STORE_FILE_BASE64}"
+          : "${GKD_STORE_PASSWORD:?GKD_STORE_PASSWORD is required}"
+          : "${GKD_KEY_ALIAS:?GKD_KEY_ALIAS is required}"
+          : "${GKD_KEY_PASSWORD:?GKD_KEY_PASSWORD is required}"
+          export GKD_STORE_FILE="$RUNNER_TEMP/gkd-shared-signing.jks"
+          trap 'rm -f "$GKD_STORE_FILE"' EXIT
+          umask 077
+          printf '%s' "$GKD_STORE_FILE_BASE64" | base64 --decode > "$GKD_STORE_FILE"
+          ./gradlew gkd-app:assembleGkdPerf --stacktrace
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -47,8 +63,24 @@ jobs:
             **/build/reports/tests/**
             **/build/reports/miuix-ui/**
           if-no-files-found: warn
+      - name: Build PR verification APK (fork-safe)
+        if: github.event_name == 'pull_request'
+        run: ./gradlew gkd-app:assembleGkdPerf --stacktrace
+      - name: Verify APK signing identity
+        if: github.event_name != 'pull_request'
+        env:
+          GKD_STORE_PASSWORD: ${{ secrets.GKD_STORE_PASSWORD }}
+          GKD_KEY_ALIAS: ${{ secrets.GKD_KEY_ALIAS }}
+          GKD_KEY_PASSWORD: ${{ secrets.GKD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for apk in gkd-app/build/outputs/apk/gkd/perf/*.apk; do
+            apksigner verify --verbose "$apk"
+            apksigner verify --print-certs "$apk"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: verification-apk
-          path: gkd-app/build/outputs/apk/gkd/perf/*.apk
+          name: installable-apks-${{ github.run_number }}
+          path: |
+            gkd-app/build/outputs/apk/gkd/perf/*.apk
           if-no-files-found: error

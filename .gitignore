@@ -20,6 +20,7 @@ local.properties
 
 *.jks
 *.keystore
+/signing.local.properties
 
 /.cache
 /.kotlin

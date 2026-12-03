@@ -26,6 +26,7 @@ const val LEDGER_RULE_EXAMPLE = """
     {
       key: 1,
       name: '点击别人发的红包',
+      matchDelay: 500,
       matches: [
         'LinearLayout[childCount=1] >2 @FrameLayout[clickable=true] >3 [childCount=1] <2 LinearLayout +(1,2) RelativeLayout > [text="微信红包"]',
       ],
@@ -47,6 +48,7 @@ const val LEDGER_RULE_EXAMPLE = """
     {
       key: 2,
       name: '点击红包-开',
+      matchDelay: 1000,
       preKeys: [1],
       matches: [
         '@Button[desc="开" || desc="開"] -(2,3) LinearLayout >2 [text$="红包" || text$="紅包"]',

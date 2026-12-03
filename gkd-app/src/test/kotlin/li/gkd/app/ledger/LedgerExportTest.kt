@@ -87,6 +87,33 @@ class LedgerExportTest {
     }
 
     @Test
+    fun rawConfigBackupRoundTripsEveryConfigField() {
+        val config = LedgerConfig.Default.copy(
+            appName = "自定义应用",
+            defaultTexts = listOf("默认甲", "默认乙"),
+            stripTexts = listOf("剔除词"),
+            replaceTexts = listOf(ReplaceText("旧", "新")),
+            fallbackText = "兜底",
+            itemTemplate = "{sender}|{amount}",
+            separator = " / ",
+            oneItemPerLine = false,
+            preferRemarkAsName = false,
+            textTemplate = "自定义日报 {items}",
+            emptyTemplate = "暂无",
+            filenameTemplate = "{date}_自定义.txt",
+            groupBySender = false,
+            autoBack = false,
+            maxRemarkLength = 31,
+            minAmountCents = 5,
+            maxAmountCents = 9000,
+            dedupeWindowMillis = 1234,
+        )
+        val raw = Json { encodeDefaults = true; prettyPrint = true }
+            .encodeToString(LedgerConfig.serializer(), config)
+        assertEquals(config, decodeLedgerConfig(raw))
+    }
+
+    @Test
     fun exportNameUsesCleanRemarkButSenderPlaceholderKeepsWechatNickname() {
         val date = LocalDate.of(2026, 11, 30)
         val config = LedgerConfig.Default.copy(

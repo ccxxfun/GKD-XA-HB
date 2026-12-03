@@ -49,10 +49,23 @@ object LedgerStore {
     }
 
     fun saveConfig(config: LedgerConfig) {
-        prefs.edit().putString(
-            KEY_CONFIG,
-            json.encodeToString(LedgerConfig.serializer(), config),
-        ).apply()
+        prefs.edit().putString(KEY_CONFIG, encodeConfig(config)).apply()
+        _revision.update { it + 1 }
+    }
+
+    /** Serialize the exact configuration object as a standalone, portable JSON backup. */
+    fun encodeConfig(config: LedgerConfig = config()): String =
+        json.encodeToString(LedgerConfig.serializer(), config)
+
+    /** Parse and migrate a raw configuration backup before the caller applies it. */
+    fun decodeConfigBackup(raw: String): LedgerConfig = decodeLedgerConfig(raw)
+
+    fun captureConfigBackupState(): String? = prefs.getString(KEY_CONFIG, null)
+
+    fun restoreConfigBackupState(raw: String?) {
+        val editor = prefs.edit()
+        if (raw == null) editor.remove(KEY_CONFIG) else editor.putString(KEY_CONFIG, raw)
+        editor.commit()
         _revision.update { it + 1 }
     }
 
