@@ -1,10 +1,15 @@
 {
-  "versionCode": 160,
-  "versionName": "1.5.9",
-  "changelog": "v1.5.9\n\n- 修复微信红包领取结果页未写入善款账本的问题\n- 提升账本规则优先级并兼容带引号的发送人文本\n- 增加解析失败诊断日志和回归测试",
-  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.9/GKD-XA-v1.5.9.apk",
+  "versionCode": 164,
+  "versionName": "1.5.13",
+  "changelog": "v1.5.13\n\n- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版",
+  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.13/GKD-XA-v1.5.13.apk",
   "fileSize": 0,
   "versionLogs": [
+    {
+      "name": "1.5.13",
+      "code": 164,
+      "desc": "- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版"
+    },
     {
       "name": "1.5.9",
       "code": 160,

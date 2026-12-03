@@ -106,7 +106,7 @@
 | `perf` | `li.songe.gkdx` | 性能实测版：启用 R8 优化与资源压缩、`isDebuggable=false`；签名使用当前 GKD 签名配置。交付 APK 默认构建此变体；每次功能修改递增 `versionCode`，同步更新 `versionName` |
 | `release` | `li.songe.gkdx` | 发布版，开启 R8 混淆与资源压缩 |
 
-日常测试建议用 `perf`：
+日常测试与推送后自动生成 APK 使用 `perf`。GitHub Actions 除上传运行工件外，还会将同版本性能实测 APK 附加到仓库的 GitHub Release；Release tag 为 `v<versionName>`，文件名为 `GKD-XA-v<versionName>-perf.apk`。
 
 ```bash
 ./gradlew :gkd-app:assembleGkdPerf

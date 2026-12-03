@@ -7,7 +7,8 @@ on:
     branches: ['**']
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -28,6 +29,21 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@4c125117fe7c5aed11272ec4213f602f012f89f2 # v5
       - name: Validate release metadata
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          build = Path('gkd-app/build.gradle.kts').read_text(encoding='utf-8')
+          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
+          code = int(re.search(r'versionCode\s*=\s*(\d+)', build)[1])
+          name = re.search(r'versionName\s*=\s*"([^"]+)"', build)[1]
+          first = re.search(r'^## (v\d+\.\d+\.\d+[^\s（]*)', changelog, re.M)
+          if not first or first[1] != 'v' + name:
+              raise SystemExit(f'CHANGELOG first section must match v{name}')
+          print(f'APK version metadata valid: {name} ({code})')
+          PY
+      - name: Verify channel metadata
+        if: github.event_name != 'pull_request'
         run: python3 scripts/release_metadata.py validate
       - name: Run app, selector and database regressions
         run: |
@@ -54,6 +70,16 @@ jobs:
           umask 077
           printf '%s' "$GKD_STORE_FILE_BASE64" | base64 --decode > "$GKD_STORE_FILE"
           ./gradlew gkd-app:assembleGkdPerf --stacktrace
+          PERF_APK=$(find gkd-app/build/outputs/apk/gkd/perf -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$PERF_APK"
+      - name: Publish APK to GitHub Releases
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PERF_APK=$(find gkd-app/build/outputs/apk/gkd/perf -maxdepth 1 -name '*.apk' -print -quit)
+          python3 scripts/publish_perf_apk.py "$PERF_APK"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -68,10 +94,6 @@ jobs:
         run: ./gradlew gkd-app:assembleGkdPerf --stacktrace
       - name: Verify APK signing identity
         if: github.event_name != 'pull_request'
-        env:
-          GKD_STORE_PASSWORD: ${{ secrets.GKD_STORE_PASSWORD }}
-          GKD_KEY_ALIAS: ${{ secrets.GKD_KEY_ALIAS }}
-          GKD_KEY_PASSWORD: ${{ secrets.GKD_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for apk in gkd-app/build/outputs/apk/gkd/perf/*.apk; do
