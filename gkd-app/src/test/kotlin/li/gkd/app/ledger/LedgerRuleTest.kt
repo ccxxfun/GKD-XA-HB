@@ -28,6 +28,8 @@ class LedgerRuleTest {
         assertEquals(1, ledger.rule.actionMaximum)
         assertTrue(ledger.rule.preKeys.isNullOrEmpty())
         assertTrue(ledger.rule.matchRoot == true)
+        assertEquals(500L, app.groups.single().rules[0].matchDelay)
+        assertEquals(1000L, app.groups.single().rules[1].matchDelay)
         assertNull(ledger.rule.matchTime)
         assertTrue(ledger.matchActivity(app.id, "com.tencent.mm.plugin.luckymoney.ui.LuckyMoneyNewDetailUI"))
         assertFalse(ledger.matchActivity(app.id, "com.tencent.mm.ui.LauncherUI"))

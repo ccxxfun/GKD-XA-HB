@@ -21,7 +21,7 @@ import org.junit.Test
 
 class BackupFormatTest {
     @Test
-    fun ledgerConfigBackupUsesNativeStoreEntryAndOldArchiveCanOmitIt() {
+    fun ledgerConfigUsesTheCanonicalFullBackupStorePathAndRoundTrips() {
         val config = li.gkd.app.ledger.LedgerConfig.Default.copy(
             textTemplate = "自定义日报 {items}",
             autoBack = false,
@@ -29,10 +29,12 @@ class BackupFormatTest {
         val entryPath = "store/gongde_ledger.json"
         val raw = kotlinx.serialization.json.Json { encodeDefaults = true }
             .encodeToString(li.gkd.app.ledger.LedgerConfig.serializer(), config)
+        assertEquals("store/gongde_ledger.json", entryPath)
         assertTrue(entryPath.startsWith("store/"))
         assertEquals(config, li.gkd.app.ledger.decodeLedgerConfig(raw))
-        // Older GKD backups have no ledger entry and retain the install's current config.
-        assertFalse(emptyMap<String, String>().containsKey(entryPath))
+        val archiveEntries = mapOf(entryPath to raw)
+        assertEquals(config, li.gkd.app.ledger.decodeLedgerConfig(archiveEntries.getValue(entryPath)))
+        // Older GKD backups have no ledger entry; import leaves the current config untouched.
     }
 
     // Frozen V1 archive payload: identity, discriminator and omitted nulls are a compatibility contract.

@@ -1,5 +1,7 @@
 package li.gkd.app.feature.ledger
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.ClipData
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -9,18 +11,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -32,18 +34,67 @@ import li.gkd.app.MainViewModel
 import li.gkd.app.app
 import li.gkd.app.ledger.LedgerRecord
 import li.gkd.app.ui.component.GkAlertDialog
+import li.gkd.app.ui.component.GkFormTextField
 import li.gkd.app.ui.component.GkPageBottomSpace
 import li.gkd.app.ui.component.GkPageScaffold
 import li.gkd.app.ui.component.GkSettingItem
-import li.gkd.app.ui.component.GkFormTextField
 import li.gkd.app.ui.component.PerfIcon
 import li.gkd.app.ui.component.PerfIconButton
+import li.gkd.app.ui.component.GkOutlinedTextField
 import li.gkd.app.ui.component.PreferenceGroup
 import li.gkd.app.util.ToastUtils.toast
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+private val rangeDateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+@Composable
+private fun RangeDateTimeField(
+    value: String,
+    label: String,
+    placeholder: String,
+    onValueChange: (String) -> Unit,
+) {
+    val activity = LocalActivity.current as MainActivity
+    GkOutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, style = MiuixTheme.textStyles.footnote1) },
+        placeholder = { Text(placeholder, style = MiuixTheme.textStyles.main) },
+        trailingIcon = {
+            TextButton(text = "选择", onClick = {
+                val initial = runCatching { LocalDateTime.parse(value, rangeDateTimeFormatter) }
+                    .getOrElse { LocalDateTime.now() }
+                DatePickerDialog(
+                    activity,
+                    { _, year, month, day ->
+                        TimePickerDialog(
+                            activity,
+                            { _, hour, minute ->
+                                onValueChange(
+                                    LocalDateTime.of(year, month + 1, day, hour, minute)
+                                        .format(rangeDateTimeFormatter),
+                                )
+                            },
+                            initial.hour,
+                            initial.minute,
+                            true,
+                        ).show()
+                    },
+                    initial.year,
+                    initial.monthValue - 1,
+                    initial.dayOfMonth,
+                ).show()
+            })
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+    )
+}
 
 @Composable
 fun LedgerPage() {
@@ -106,26 +157,22 @@ fun LedgerPage() {
                         }
                         if (state.rangeMode) {
                             Text(
-                                text = "输入起止时间（本机时区，格式 yyyy-MM-dd HH:mm；结束时间不包含在区间内）",
+                                text = "可手动输入或点击选择起止时间（本机时区，格式 yyyy-MM-dd HH:mm；结束时间不包含在区间内）",
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                             )
-                            GkFormTextField(
+                            RangeDateTimeField(
                                 value = state.rangeStartText,
                                 onValueChange = vm::setRangeStart,
                                 label = "开始时间",
                                 placeholder = "2026-11-30 20:00",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             )
-                            GkFormTextField(
+                            RangeDateTimeField(
                                 value = state.rangeEndText,
                                 onValueChange = vm::setRangeEnd,
                                 label = "结束时间",
                                 placeholder = "2026-12-01 19:00",
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             )
                             TextButton(
                                 text = if (state.rangeLoading) "正在统计…" else "查询区间并生成文件",
@@ -242,6 +289,16 @@ fun LedgerPage() {
             }
 
             if (state.rangeMode) {
+                item(key = "range-summary") {
+                    PreferenceGroup(title = "区间红包明细") {
+                        GkSettingItem(
+                            title = if (state.rangeLoading) "正在统计区间红包…"
+                                else "区间合计 ${state.rangeTotal} 元 · ${state.rangeRecords.size} 笔 · ${state.rangeDonorCount} 人",
+                            subtitle = state.rangeError ?: if (state.rangeRecords.isEmpty()) "查询后显示该时间段的红包明细" else "统计成功；下方为该时间段的记录",
+                            onClick = null,
+                        )
+                    }
+                }
                 if (state.rangeRecords.isEmpty() && !state.rangeLoading && state.rangeError == null) {
                     item(key = "range-empty") {
                         PreferenceGroup(title = "区间明细") {
@@ -255,6 +312,18 @@ fun LedgerPage() {
                             onDelete = { vm.delete(record.id) },
                             onSave = { sender, remark -> vm.updateEditableFields(record.id, sender, remark) },
                         )
+                    }
+                }
+            } else if (state.loading && state.records.isEmpty()) {
+                item(key = "loading") {
+                    PreferenceGroup(title = "红包明细") {
+                        GkSettingItem(title = "正在读取红包明细…", onClick = null)
+                    }
+                }
+            } else if (state.records.isEmpty() && state.error != null) {
+                item(key = "records-error") {
+                    PreferenceGroup(title = "红包明细") {
+                        GkSettingItem(title = "读取红包明细失败", subtitle = state.error, onClick = null)
                     }
                 }
             } else if (state.records.isEmpty() && !state.loading && state.error == null) {
@@ -281,16 +350,16 @@ fun LedgerPage() {
                 PreferenceGroup(title = "设置") {
                     GkSettingItem(
                         title = "模板与文字清洗",
-                        subtitle = "祝福语优先、剔除词库、逐行导出、自动返回",
+                        subtitle = "日报格式、默认祝福语、删除词、自动返回",
                         onClick = { mainVm.navigatePage(LedgerSettingsRoute) },
                     )
                     GkSettingItem(
-                        title = "复制红包规则",
+                        title = "复制自动领取入账规则",
                         subtitle = "完整微信应用规则；导入后停用旧的结算页返回规则",
                         imageVector = PerfIcon.ContentCopy,
                         onClick = {
                             app.clipboardManager.setPrimaryClip(
-                                ClipData.newPlainText("GKD 红包规则", LEDGER_RULE_EXAMPLE),
+                                ClipData.newPlainText("GKD 善款规则", LEDGER_RULE_EXAMPLE),
                             )
                             toast("示例规则已复制")
                         },
