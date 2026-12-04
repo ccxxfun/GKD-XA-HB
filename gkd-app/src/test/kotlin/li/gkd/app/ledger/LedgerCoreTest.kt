@@ -149,7 +149,10 @@ class LedgerCoreTest {
 
     @Test
     fun buildsCustomRangeReportWithInclusiveStartExclusiveEndAndFiltersRecords() {
-        val zone = java.time.ZoneId.of("Asia/Shanghai")
+        val previousZone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
+        try {
+            val zone = java.time.ZoneId.systemDefault()
         val start = java.time.LocalDateTime.parse("2026-11-30T20:00").atZone(zone).toInstant().toEpochMilli()
         val end = java.time.LocalDateTime.parse("2026-12-01T19:00").atZone(zone).toInstant().toEpochMilli()
         fun at(text: String) = java.time.LocalDateTime.parse(text).atZone(zone).toInstant().toEpochMilli()
@@ -169,6 +172,9 @@ class LedgerCoreTest {
         assertTrue(result.text.contains("供花 2.5元"))
         assertFalse(result.text.contains("结束边界"))
         assertFalse(result.text.contains("区间前"))
+        } finally {
+            java.util.TimeZone.setDefault(previousZone)
+        }
     }
 
     @Test
