@@ -36,7 +36,99 @@ Debug 版包名带 `.debug`；日常测试也可以构建 `assembleGkdPerf`。
 5. **停用其他订阅里的“功能类-自动领取红包”规则组**（例如 id667 订阅中的微信规则组 5）。旧组会在结算页直接点击返回，与新组同时启用会产生冲突；
 6. 领一个红包，回到 **红包账本** 查看当日记录和日报。是否自动返回聊天由“红包模板”中的自动返回设置控制。
 
-应用内复制的是包含“点击别人发的红包 → 点击开 → 结算页入账”三步的完整规则，内容见 [LedgerRoutes.kt](../gkd-app/src/main/kotlin/li/gkd/app/feature/ledger/LedgerRoutes.kt) 中的 `LEDGER_RULE_EXAMPLE`。结算页入账规则不依赖前两步的 `preKeys`，所以用户手动点开并领取的红包也会统计。
+应用内复制的是包含“点击别人发的红包 → 点击开 → 结算页入账”三步的完整规则，内容见下方 **自定义规则(自用)**，并与 [LedgerRoutes.kt](../gkd-app/src/main/kotlin/li/gkd/app/feature/ledger/LedgerRoutes.kt) 中的 `LEDGER_RULE_EXAMPLE` 保持一致。结算页入账规则不依赖前两步的 `preKeys`，所以用户手动点开并领取的红包也会统计。
+
+## 自定义规则(自用)
+
+以下是自用的微信自动领取与红包账本规则。两步领取动作分别加了 500 ms 和 1000 ms 固定匹配延时，放慢连续触发节奏；不是随机延时。复制整个对象，按上方步骤粘贴到本地订阅的微信应用规则中，并停用会在红包结果页直接返回的旧规则组。
+
+```js
+// GKD-XA 本地应用规则：自动领取微信红包并在结算页入账
+// 粘贴到 首页-订阅-本地订阅-应用规则-微信。请替换原自动领取规则组，避免重复启用旧的“结算页返回”规则。
+// 规则 3 使用 ledger 动作：入账成功后才按红包账本设置返回；解析失败时会留在页面等待重试。
+{
+  id: 'com.tencent.mm',
+  name: '微信',
+  groups: [{
+  key: 5,
+  enable: true,
+  name: '功能类-自动领取红包并入账',
+  desc: '自动领取私聊/群聊红包，结算页成功入账后再返回',
+  fastQuery: true,
+  rules: [
+    {
+      key: 1,
+      name: '点击别人发的红包',
+      matchDelay: 500,
+      matches: [
+        'LinearLayout[childCount=1] >2 @FrameLayout[clickable=true] >3 [childCount=1] <2 LinearLayout +(1,2) RelativeLayout > [text="微信红包"]',
+      ],
+      matchRoot: true,
+      snapshotUrls: [
+        'https://i.gkd.li/i/18134826',
+        'https://i.gkd.li/i/24347101',
+        'https://i.gkd.li/i/26586606',
+      ],
+      excludeSnapshotUrls: [
+        'https://i.gkd.li/i/18134823',
+        'https://i.gkd.li/i/18134833',
+      ],
+      activityIds: [
+        '.ui.LauncherUI',
+        '.ui.chatting.variants.ChattingMainUI',
+      ],
+    },
+    {
+      key: 2,
+      name: '点击红包-开',
+      matchDelay: 1000,
+      preKeys: [1],
+      matches: [
+        '@Button[desc="开" || desc="開"] -(2,3) LinearLayout >2 [text$="红包" || text$="紅包"]',
+      ],
+      matchRoot: true,
+      snapshotUrls: [
+        'https://i.gkd.li/i/18134828',
+        'https://i.gkd.li/i/21177180',
+        'https://i.gkd.li/i/25901145',
+        'https://i.gkd.li/i/25315061',
+      ],
+      excludeSnapshotUrls: [
+        'https://i.gkd.li/i/12567698',
+      ],
+      activityIds: [
+        '.plugin.luckymoney.ui.LuckyMoney',
+      ],
+    },
+    {
+      key: 3,
+      name: '红包结算后先入账再返回',
+      // 不设置 preKeys：用户手动点开红包时不会经过规则 1/2，但结果页仍应入账。
+      matches: [
+        '@ImageView[desc="返回"] +n LinearLayout >8 [text$="红包" || text$="紅包"]',
+      ],
+      matchRoot: true,
+      action: 'ledger',
+      actionCd: 1000,
+      actionMaximum: 1,
+      resetMatch: 'activity',
+      priorityTime: 30000,
+      priorityActionMaximum: 1,
+      snapshotUrls: [
+        'https://i.gkd.li/i/18134829',
+        'https://i.gkd.li/i/18135031',
+        'https://i.gkd.li/i/23825631',
+        'https://i.gkd.li/i/24414957',
+        'https://i.gkd.li/i/25315062',
+      ],
+      activityIds: [
+        '.plugin.luckymoney.ui.LuckyMoney',
+      ],
+    },
+  ],
+  }],
+}
+```
 
 最后一步使用 `action: 'ledger'`，覆盖 `.plugin.luckymoney.ui.LuckyMoney` 前缀的领取结果页面，并从完整窗口匹配（`matchRoot: true`），避免事件来源只是子节点时漏触发。它仅在解析并接受入账后返回；页面文字尚未加载完整时返回失败，保留动作次数以等待重试。每个结果页面最多成功执行一次。
 
