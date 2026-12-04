@@ -1,10 +1,15 @@
 {
-  "versionCode": 169,
-  "versionName": "1.5.18",
-  "changelog": "v1.5.18\n\n- 完整备份可分别选择包含和恢复红包领取记录，默认关闭\n- 旧备份和空记录保留本机账本，恢复失败自动回滚\n- 修复切换备份选项后弹窗关闭的问题",
-  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.18/GKD-XA-v1.5.18.apk",
+  "versionCode": 170,
+  "versionName": "1.5.19",
+  "changelog": "v1.5.19\n\n- 连续红包重用 LuckyMoney Activity 时重置一次性入账额度\n- 结果页延迟返回前核对页面代次，防止误退聊天列表\n- 页面已切换时忽略陈旧无障碍动作",
+  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.19/GKD-XA-v1.5.19.apk",
   "fileSize": 0,
   "versionLogs": [
+    {
+      "name": "1.5.19",
+      "code": 170,
+      "desc": "- 连续红包重用 LuckyMoney Activity 时重置一次性入账额度\n- 结果页延迟返回前核对页面代次，防止误退聊天列表"
+    },
     {
       "name": "1.5.18",
       "code": 169,

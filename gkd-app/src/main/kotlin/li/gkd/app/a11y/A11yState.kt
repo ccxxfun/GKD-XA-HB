@@ -135,8 +135,38 @@ sealed class ActivityScene {
     data object TaskStack : ActivityScene()
 }
 
+internal fun <T> runIfTopActivityMatches(
+    expectedAppId: String,
+    expectedActivityId: String?,
+    current: TopActivity,
+    action: () -> T,
+): T? = if (current.appId == expectedAppId && current.activityId == expectedActivityId) action() else null
+
+internal fun <T> runIfTopActivitySnapshotMatches(
+    expected: TopActivity,
+    current: TopActivity,
+    action: () -> T,
+): T? = if (expected == current) action() else null
+
 object A11yState {
     private val lock = Any()
+
+    /** Run a UI action only if the activity captured earlier is still topmost, atomically with state updates. */
+    fun <T> withTopActivityIfMatches(
+        expectedAppId: String,
+        expectedActivityId: String?,
+        action: () -> T,
+    ): T? = synchronized(lock) {
+        runIfTopActivityMatches(expectedAppId, expectedActivityId, activityRuleFlow.value.topActivity, action)
+    }
+
+    fun isCurrentTopActivity(expected: TopActivity): Boolean = synchronized(lock) {
+        activityRuleFlow.value.topActivity == expected
+    }
+
+    fun <T> withTopActivitySnapshotIfMatches(expected: TopActivity, action: () -> T): T? = synchronized(lock) {
+        runIfTopActivitySnapshotMatches(expected, activityRuleFlow.value.topActivity, action)
+    }
 
     // Resolving the foreground activity can block on the privileged process. Keep that
     // query, its checks and the update in one critical section shared by every writer.

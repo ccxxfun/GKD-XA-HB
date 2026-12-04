@@ -107,6 +107,9 @@ data class RedPacketData(
     val texts: List<String>,
 )
 
+fun canAutoBackFromLedgerResult(appId: String, activityId: String?): Boolean =
+    appId == "com.tencent.mm" && activityId?.startsWith("com.tencent.mm.plugin.luckymoney.ui.LuckyMoney") == true
+
 @Serializable
 data class LedgerRecord(
     val id: Long,

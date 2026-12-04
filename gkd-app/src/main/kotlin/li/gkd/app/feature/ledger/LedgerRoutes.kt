@@ -78,7 +78,8 @@ const val LEDGER_RULE_EXAMPLE = """
       action: 'ledger',
       actionCd: 1000,
       actionMaximum: 1,
-      resetMatch: 'activity',
+      // 同一 LuckyMoney Activity 会被微信重复用于后续红包；离开结果匹配页再进入时重置一次性额度。
+      resetMatch: 'match',
       priorityTime: 30000,
       priorityActionMaximum: 1,
       snapshotUrls: [

@@ -8,8 +8,11 @@ import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import li.gkd.app.a11y.A11yRuntime
+import li.gkd.app.a11y.A11yState
+import li.gkd.app.a11y.currentTopActivity
 import li.gkd.app.ledger.LedgerStore
 import li.gkd.app.ledger.RedPacketParser
+import li.gkd.app.ledger.canAutoBackFromLedgerResult
 import li.gkd.app.ledger.collectScreenTexts
 import li.gkd.app.priv.privilegeContextFlow
 import li.gkd.app.priv.toHidden
@@ -219,10 +222,17 @@ sealed class ActionPerformer(val action: String) {
             node: AccessibilityNodeInfo,
             locationProps: RawSubscription.LocationProps,
         ): ActionResult {
+            val triggerActivity = currentTopActivity
+            if (!canAutoBackFromLedgerResult(triggerActivity.appId, triggerActivity.activityId)) {
+                return ActionResult(action = action, result = false)
+            }
             val config = runCatching { LedgerStore.config() }.getOrNull()
                 ?: return ActionResult(action = action, result = false)
+            if (currentTopActivity != triggerActivity) return ActionResult(action = action, result = false)
             val texts = runCatching { collectScreenTexts(node) }.getOrNull()
                 ?: return ActionResult(action = action, result = false)
+            val afterRead = currentTopActivity
+            if (afterRead != triggerActivity) return ActionResult(action = action, result = false)
             val packet = RedPacketParser.parse(texts, config)
             if (packet == null) {
                 Log.w("GkdLedger", "红包页面解析失败，屏幕文本=${texts.joinToString(" | ")}")
@@ -246,9 +256,16 @@ sealed class ActionPerformer(val action: String) {
                 "GkdLedger",
                 "红包入账完成：added=${result.added}, count=${result.day?.count}, total=${result.day?.total}",
             )
-            if (config.autoBack) {
+            val resultActivity = triggerActivity
+            if (config.autoBack && canAutoBackFromLedgerResult(resultActivity.appId, resultActivity.activityId)) {
                 delay(350.milliseconds)
-                A11yRuntime.performActionBack()
+                // The ledger write can outlive its result page. Re-check the full foreground
+                // snapshot (including its activity generation) before sending global Back.
+                A11yState.withTopActivitySnapshotIfMatches(resultActivity) {
+                    if (canAutoBackFromLedgerResult(resultActivity.appId, resultActivity.activityId)) {
+                        A11yRuntime.performActionBack()
+                    }
+                }
             }
             return ActionResult(action = action, result = true)
         }

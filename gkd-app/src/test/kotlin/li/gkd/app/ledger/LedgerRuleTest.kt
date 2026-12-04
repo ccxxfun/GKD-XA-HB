@@ -31,6 +31,9 @@ class LedgerRuleTest {
         assertEquals(500L, app.groups.single().rules[0].matchDelay)
         assertEquals(1000L, app.groups.single().rules[1].matchDelay)
         assertNull(ledger.rule.matchTime)
+        assertEquals(1, ledger.rule.priorityActionMaximum)
+        assertEquals(30000L, ledger.rule.priorityTime)
+        assertEquals("match", ledger.rule.resetMatch)
         assertTrue(ledger.matchActivity(app.id, "com.tencent.mm.plugin.luckymoney.ui.LuckyMoneyNewDetailUI"))
         assertFalse(ledger.matchActivity(app.id, "com.tencent.mm.ui.LauncherUI"))
         assertFalse(ledger.matchActivity("other.app", "com.tencent.mm.plugin.luckymoney.ui.LuckyMoneyNewDetailUI"))
@@ -57,6 +60,27 @@ class LedgerRuleTest {
         } finally {
             lastTriggerRule = previous
         }
+    }
+
+    @Test
+    fun matchResetWakesOnceOnlyLedgerRuleWhenReenteringResultMatch() {
+        val app = SubscriptionInputParser.parse(LEDGER_RULE_EXAMPLE).parseApp()
+        val rawGroup = app.groups.single()
+        val subscription = li.gkd.app.data.RawSubscription(id = -2, name = "Local", version = 0, apps = listOf(app))
+        val group = ResolvedAppGroup(rawGroup, subscription,
+            SubsItem(id = -2, enable = true, order = 0), null, app, true)
+        val rules = rawGroup.rules.map { AppRule(it, group, null) }
+        rules.forEach { it.bindGroupRules(mapOf(rawGroup to rules)) }
+        val ledger = rules.last()
+        ledger.resetState(1000)
+        assertTrue(ledger.commitAction(ledger.beginAction(), 1001))
+        assertEquals(RuleStatus.Status1, ledger.statusAt(1002))
+
+        // WeChat may reuse the same LuckyMoney Activity class for subsequent envelopes.
+        ledger.resetOnActivityChange(t = 1100, appChangedAt = 0, wasMatching = false)
+        assertEquals(RuleStatus.StatusOk, ledger.statusAt(1100))
+        assertTrue(ledger.commitAction(ledger.beginAction(), 1101))
+        assertEquals(RuleStatus.Status1, ledger.statusAt(1102))
     }
 
     @Test
