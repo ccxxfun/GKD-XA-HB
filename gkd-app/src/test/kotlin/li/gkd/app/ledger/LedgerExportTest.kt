@@ -87,6 +87,18 @@ class LedgerExportTest {
     }
 
     @Test
+    fun sameSenderMergeDefaultsToOffButStoredUserChoiceIsPreserved() {
+        assertFalse(LedgerConfig.Default.groupBySender)
+
+        val explicitOn = Json { encodeDefaults = true }
+            .encodeToString(LedgerConfig.serializer(), LedgerConfig.Default.copy(groupBySender = true))
+        assertTrue(decodeLedgerConfig(explicitOn).groupBySender)
+
+        val legacyBackupWithoutMergeField = """{"appName":"微信"}"""
+        assertFalse(decodeLedgerConfig(legacyBackupWithoutMergeField).groupBySender)
+    }
+
+    @Test
     fun rawConfigBackupRoundTripsEveryConfigField() {
         val config = LedgerConfig.Default.copy(
             appName = "自定义应用",

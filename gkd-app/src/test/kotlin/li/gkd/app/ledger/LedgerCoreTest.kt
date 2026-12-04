@@ -209,7 +209,7 @@ class LedgerCoreTest {
     }
 
     @Test
-    fun groupsSameSender() {
+    fun sameSenderRemainsSeparateByDefaultAndCanBeGroupedExplicitly() {
         val config = LedgerConfig.Default
         val date = LocalDate.of(2026, 11, 29)
         val records = listOf(
@@ -218,10 +218,17 @@ class LedgerCoreTest {
             record(3, "李四", 50, "", date),
         )
         val day = LedgerRenderer.build(date, records, config)
-        assertEquals(2, day.groups.size)
+        assertEquals(3, day.groups.size)
+        assertEquals(
+            "今日红包\n供花 1元\n放生 0.8元\n李四 0.5元\n今日红包合计2.3元。\n",
+            day.text,
+        )
+
+        val merged = LedgerRenderer.build(date, records, config.copy(groupBySender = true))
+        assertEquals(2, merged.groups.size)
         assertEquals(
             "今日红包\n供花 / 放生 1.8元\n李四 0.5元\n今日红包合计2.3元。\n",
-            day.text,
+            merged.text,
         )
     }
 

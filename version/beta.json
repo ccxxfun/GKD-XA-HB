@@ -1,10 +1,15 @@
 {
-  "versionCode": 164,
-  "versionName": "1.5.13",
-  "changelog": "v1.5.13\n\n- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版",
-  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.13/GKD-XA-v1.5.13.apk",
+  "versionCode": 165,
+  "versionName": "1.5.14",
+  "changelog": "v1.5.14\n\n- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版",
+  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.14/GKD-XA-v1.5.14.apk",
   "fileSize": 0,
   "versionLogs": [
+    {
+      "name": "1.5.14",
+      "code": 165,
+      "desc": "- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版"
+    },
     {
       "name": "1.5.13",
       "code": 164,

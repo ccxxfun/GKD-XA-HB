@@ -44,7 +44,7 @@ data class LedgerConfig(
     val textTemplate: String = "今日红包\n{items}\n今日红包合计{total}元。",
     val emptyTemplate: String = "今日暂无红包。",
     val filenameTemplate: String = "{date}_红包记录.txt",
-    val groupBySender: Boolean = true,
+    val groupBySender: Boolean = false,
     val autoBack: Boolean = true,
     val maxRemarkLength: Int = 50,
     val minAmountCents: Long = 1,

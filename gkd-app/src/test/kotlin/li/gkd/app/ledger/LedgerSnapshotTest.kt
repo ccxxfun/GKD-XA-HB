@@ -22,8 +22,9 @@ class LedgerSnapshotTest {
         assertEquals(records, day.records)
         assertEquals(2, day.count)
         assertEquals("1.5", day.total)
-        assertEquals(1, day.donorCount)
-        assertTrue(day.text.contains("供花 1.5元"))
+        assertEquals(2, day.donorCount)
+        assertTrue(day.text.contains("供花 0.5元"))
+        assertTrue(day.text.contains("张三 1元"))
         assertNull(day.file)
         assertTrue(day.error!!.contains("disk full"))
     }
@@ -39,7 +40,7 @@ class LedgerSnapshotTest {
         }
         assertEquals(records, day.records)
         assertEquals("1.5", day.total)
-        assertEquals("今日红包\n供花 1.5元\n今日红包合计1.5元。\n", day.text)
+        assertEquals("今日红包\n供花 0.5元\n张三 1元\n今日红包合计1.5元。\n", day.text)
         assertNotNull(day.error)
         assertNull(day.file)
         assertFalse(attemptedWrite)
