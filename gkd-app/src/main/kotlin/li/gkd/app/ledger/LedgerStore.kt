@@ -48,9 +48,58 @@ object LedgerStore {
         }.getOrDefault(LedgerConfig.Default)
     }
 
-    fun saveConfig(config: LedgerConfig) {
-        prefs.edit().putString(KEY_CONFIG, encodeConfig(config)).apply()
+    suspend fun saveConfig(config: LedgerConfig) {
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                check(prefs.edit().putString(KEY_CONFIG, encodeConfig(config)).commit()) {
+                    "红包账本配置保存失败"
+                }
+            }
+        }
         _revision.update { it + 1 }
+    }
+
+    suspend fun captureBackupEntries(includeRecords: Boolean): Map<String, String> = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            captureLedgerBackupEntries(encodeConfig(), includeRecords) { db.readableDatabase }
+        }
+    }
+
+    fun validateRecordsBackupJson(raw: String): LedgerRecordsBackup {
+        val backup = json.decodeFromString(LedgerRecordsBackup.serializer(), raw)
+        require(backup.formatVersion == LedgerRecordsBackup.CURRENT_FORMAT_VERSION) {
+            "不支持的红包记录备份版本：${backup.formatVersion}"
+        }
+        require(backup.records.map { it.id }.distinct().size == backup.records.size) {
+            "红包记录备份中包含重复记录 ID"
+        }
+        backup.records.forEach { record ->
+            require(record.id > 0 && record.amountCents > 0 && record.sender.isNotBlank()) {
+                "红包记录备份包含无效记录"
+            }
+            require(runCatching { LocalDate.parse(record.receivedDate) }.isSuccess) {
+                "红包记录备份包含无效日期"
+            }
+        }
+        return backup
+    }
+
+    internal suspend fun <T> withBackupRestore(
+        config: LedgerConfig?,
+        records: LedgerRecordsBackup?,
+        block: suspend (applyLedger: suspend () -> Unit) -> T,
+    ): T = try {
+        withLedgerBackupRestore(
+            mutex = mutex,
+            preferences = prefs,
+            configKey = KEY_CONFIG,
+            database = { db.writableDatabase },
+            config = config?.let(::encodeConfig),
+            records = records?.records,
+            block = block,
+        )
+    } finally {
+        if (config != null || records != null) _revision.update { it + 1 }
     }
 
     /** Serialize the exact configuration object as a standalone, portable JSON backup. */
@@ -59,15 +108,6 @@ object LedgerStore {
 
     /** Parse and migrate a raw configuration backup before the caller applies it. */
     fun decodeConfigBackup(raw: String): LedgerConfig = decodeLedgerConfig(raw)
-
-    fun captureConfigBackupState(): String? = prefs.getString(KEY_CONFIG, null)
-
-    fun restoreConfigBackupState(raw: String?) {
-        val editor = prefs.edit()
-        if (raw == null) editor.remove(KEY_CONFIG) else editor.putString(KEY_CONFIG, raw)
-        editor.commit()
-        _revision.update { it + 1 }
-    }
 
     suspend fun record(packet: RedPacketData, settings: LedgerConfig = config()): LedgerRecordResult {
         val at = System.currentTimeMillis()

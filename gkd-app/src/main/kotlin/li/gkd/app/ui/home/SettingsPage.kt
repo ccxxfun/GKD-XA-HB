@@ -294,20 +294,15 @@ fun useSettingsPage(): ScaffoldExt {
 
     // ---------------- 备份恢复 ----------------
     var showBackupDlg by rememberSaveable { mutableStateOf(false) }
+    var showImportBackupOptions by rememberSaveable { mutableStateOf(false) }
     var showExportBackupDlg by rememberSaveable { mutableStateOf(false) }
     if (showBackupDlg) {
         TextListDialog(
             onDismiss = { showBackupDlg = false },
             textList = listOf(
                 "导入备份" to {
-                    actionScope.launchUi {
-                        val uri = mainVm.activityResults.openDocument(ZIP_MIME_TYPE)
-                        if (uri == null) {
-                            toast(UiStrings.file_not_selected)
-                            return@launchUi
-                        }
-                        vm.importBackup(uri)
-                    }
+                    showBackupDlg = false
+                    showImportBackupOptions = true
                 },
                 "导出备份" to {
                     showBackupDlg = false
@@ -316,29 +311,55 @@ fun useSettingsPage(): ScaffoldExt {
             )
         )
     }
+    if (showImportBackupOptions) {
+        BackupOptionsDialog(
+            title = "导入备份",
+            optionTitle = "恢复红包账本记录",
+            description = "仅当归档包含非空红包记录时覆盖本机记录；归档无记录或记录为空时保留本机记录。",
+            primaryActionTitle = "选择备份文件",
+            onDismiss = { showImportBackupOptions = false },
+            onPrimaryAction = { restoreLedgerRecords ->
+                // Keep this operation's choice even after the dialog closes or another one opens.
+                showImportBackupOptions = false
+                actionScope.launchUi {
+                    val uri = mainVm.activityResults.openDocument(ZIP_MIME_TYPE)
+                    if (uri == null) {
+                        toast(UiStrings.file_not_selected)
+                        return@launchUi
+                    }
+                    vm.importBackup(uri, restoreLedgerRecords)
+                }
+            },
+        )
+    }
     if (showExportBackupDlg) {
-        TextListDialog(
+        BackupOptionsDialog(
+            title = "导出备份",
+            optionTitle = "包含红包账本记录",
+            description = "默认不包含红包账本记录；勾选后将记录一并写入备份归档。",
+            primaryActionTitle = "分享到其他应用",
             onDismiss = { showExportBackupDlg = false },
-            textList = listOf(
-                "分享到其他应用" to {
-                    actionScope.launchUi {
-                        if (!mainVm.dialogRequests.confirm(title = "确认分享完整备份", text = "完整备份包含 AI 服务商凭据和 API Key；分享或保存前请确认文件去向安全。", confirmText = "继续分享")) return@launchUi
-                        val file = vm.exportBackup()
-                        context.shareFile(file, "分享备份文件")
+            onPrimaryAction = { includeLedgerRecords ->
+                showExportBackupDlg = false
+                actionScope.launchUi {
+                    if (!mainVm.dialogRequests.confirm(title = "确认分享完整备份", text = "完整备份包含 AI 服务商凭据和 API Key；分享或保存前请确认文件去向安全。", confirmText = "继续分享")) return@launchUi
+                    val file = vm.exportBackup(includeLedgerRecords)
+                    context.shareFile(file, "分享备份文件")
+                }
+            },
+            secondaryActionTitle = "保存到下载",
+            onSecondaryAction = { includeLedgerRecords ->
+                showExportBackupDlg = false
+                actionScope.launchUi {
+                    if (!mainVm.dialogRequests.confirm(title = "确认保存完整备份", text = "完整备份包含 AI 服务商凭据和 API Key；分享或保存前请确认文件去向安全。", confirmText = "继续保存")) return@launchUi
+                    FolderUtils.withTemporaryZip(
+                        create = { vm.exportBackup(includeLedgerRecords) },
+                        delete = FolderUtils::deleteSharedFile,
+                    ) { file ->
+                        context.saveFileToDownloads(file)
                     }
-                },
-                "保存到下载" to {
-                    actionScope.launchUi {
-                        if (!mainVm.dialogRequests.confirm(title = "确认保存完整备份", text = "完整备份包含 AI 服务商凭据和 API Key；分享或保存前请确认文件去向安全。", confirmText = "继续保存")) return@launchUi
-                        FolderUtils.withTemporaryZip(
-                            create = vm::exportBackup,
-                            delete = FolderUtils::deleteSharedFile,
-                        ) { file ->
-                            context.saveFileToDownloads(file)
-                        }
-                    }
-                },
-            )
+                }
+            },
         )
     }
 

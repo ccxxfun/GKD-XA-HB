@@ -1,5 +1,6 @@
 package li.gkd.app.ledger
 
+import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -45,8 +46,8 @@ data class LedgerConfig(
     val emptyTemplate: String = "今日暂无红包。",
     val filenameTemplate: String = "{date}_红包记录.txt",
     val groupBySender: Boolean = false,
-    /** True only when the migration that turns off the historical merge default has run. */
-    val groupBySenderDefaultMigrated: Boolean = true,
+    /** Versioned one-time migration; set after forcing the historical default-on value off. */
+    val groupBySenderOffMigrationV1: Boolean = true,
     val autoBack: Boolean = true,
     val maxRemarkLength: Int = 50,
     val minAmountCents: Long = 1,
@@ -55,6 +56,16 @@ data class LedgerConfig(
 ) {
     companion object {
         val Default = LedgerConfig()
+    }
+}
+
+@Serializable
+data class LedgerRecordsBackup(
+    @Required val formatVersion: Int = CURRENT_FORMAT_VERSION,
+    @Required val records: List<LedgerRecord> = emptyList(),
+) {
+    companion object {
+        const val CURRENT_FORMAT_VERSION = 1
     }
 }
 
@@ -70,13 +81,13 @@ fun decodeLedgerConfig(raw: String): LedgerConfig {
             config.emptyTemplate == LedgerConfig.Default.emptyTemplate &&
             config.filenameTemplate == LedgerConfig.Default.filenameTemplate
     val migrateLegacyLayout = !hasCurrentLayout && !hasCurrentRedPacketDefaults
-    // The historical default was merge=true. For profiles missing our migration marker,
-    // switch only the default/legacy value off once; preserve any explicit user choice on.
-    val groupBySenderMigrationApplied = "groupBySenderDefaultMigrated" in fields
-    val migrateSenderMergeDefault = !groupBySenderMigrationApplied && config.groupBySender
+    // The historical default was merge=true. The legacy settings screen had no affordance
+    // to change it, so a true value from before this migration is the old default. Explicit
+    // post-migration choices are protected by the versioned marker.
+    val mergeMigrationApplied = "groupBySenderOffMigrationV1" in fields
     return config.copy(
-        groupBySender = if (migrateSenderMergeDefault) false else config.groupBySender,
-        groupBySenderDefaultMigrated = true,
+        groupBySender = if (!mergeMigrationApplied) false else config.groupBySender,
+        groupBySenderOffMigrationV1 = true,
         textTemplate = when {
             config.textTemplate == "今日善款 {items}，今日合计功德善款{total}元。" ||
                 config.textTemplate == "今日善款\n{items}\n今日合计功德善款{total}元。" -> LedgerConfig.Default.textTemplate
@@ -96,6 +107,7 @@ data class RedPacketData(
     val texts: List<String>,
 )
 
+@Serializable
 data class LedgerRecord(
     val id: Long,
     val sender: String,

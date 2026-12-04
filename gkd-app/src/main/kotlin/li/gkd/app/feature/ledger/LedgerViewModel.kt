@@ -235,8 +235,16 @@ class LedgerVm : BaseViewModel() {
     }
 
     fun saveConfig(config: LedgerConfig) {
-        LedgerStore.saveConfig(config)
-        _state.update { it.copy(config = config) }
-        if (_state.value.rangeMode) loadRange() else load()
+        scope.launch {
+            try {
+                LedgerStore.saveConfig(config)
+                _state.update { it.copy(config = config, error = null) }
+                if (_state.value.rangeMode) loadRange() else load()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(error = error.message ?: "保存模板失败") }
+            }
+        }
     }
 }

@@ -1,10 +1,25 @@
 {
-  "versionCode": 166,
-  "versionName": "1.5.15",
-  "changelog": "v1.5.15\n\n- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版",
-  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.15/GKD-XA-v1.5.15.apk",
+  "versionCode": 169,
+  "versionName": "1.5.18",
+  "changelog": "v1.5.18\n\n- 完整备份可分别选择包含和恢复红包领取记录，默认关闭\n- 旧备份和空记录保留本机账本，恢复失败自动回滚\n- 修复切换备份选项后弹窗关闭的问题",
+  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.18/GKD-XA-v1.5.18.apk",
   "fileSize": 0,
   "versionLogs": [
+    {
+      "name": "1.5.18",
+      "code": 169,
+      "desc": "- 完整备份可分别选择包含和恢复红包领取记录，默认关闭\n- 旧备份和空记录保留本机账本，恢复失败自动回滚\n- 修复切换备份选项后弹窗关闭的问题"
+    },
+    {
+      "name": "1.5.17",
+      "code": 168,
+      "desc": "- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版"
+    },
+    {
+      "name": "1.5.16",
+      "code": 167,
+      "desc": "- 更新红包账本配置纳入 GKD 原生完整备份恢复\n- 统一本地与 GitHub Actions 的 perf APK 签名，推送代码后自动构建性能版"
+    },
     {
       "name": "1.5.15",
       "code": 166,

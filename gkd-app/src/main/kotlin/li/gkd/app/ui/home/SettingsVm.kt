@@ -73,9 +73,9 @@ class SettingsVm : BaseViewModel() {
         app.applyPredictiveBackEnabled(enabled)
     }
 
-    suspend fun importBackup(uri: Uri) {
+    suspend fun importBackup(uri: Uri, restoreLedgerRecords: Boolean = false) {
         toast(UiStrings.backup_import_progress)
-        val result = BackupManager.importData(uri)
+        val result = BackupManager.importData(uri, restoreLedgerRecords)
         toast(when {
             result.refreshError != null -> "备份已导入，但刷新失败，请重启应用"
             result.skippedCount > 0 -> UiStrings.backup_import_skipped_config_count(result.skippedCount)
@@ -83,5 +83,6 @@ class SettingsVm : BaseViewModel() {
         })
     }
 
-    suspend fun exportBackup(): File = BackupManager.exportData()
+    suspend fun exportBackup(includeLedgerRecords: Boolean = false): File =
+        BackupManager.exportData(includeLedgerRecords)
 }

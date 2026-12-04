@@ -15,6 +15,7 @@ import li.gkd.app.data.subscription.SubscriptionFileStore
 import li.gkd.app.data.subscription.SubscriptionPersistence
 import li.gkd.app.data.subscription.SubscriptionRepository
 import li.gkd.app.ledger.LedgerConfig
+import li.gkd.app.ledger.LedgerRecordsBackup
 import li.gkd.app.ledger.LedgerStore
 import li.gkd.app.data.subscription.nextSubscriptionMtime
 import li.gkd.app.store.AppStore
@@ -30,26 +31,34 @@ import li.gkd.db.SubscriptionConfigSnapshot
 import java.io.File
 import java.io.IOException
 
+internal fun readLedgerRecordsBackup(file: File, restoreSelected: Boolean): LedgerRecordsBackup? {
+    if (!restoreSelected || !file.isFile) return null
+    return LedgerStore.validateRecordsBackupJson(file.readText()).takeIf { it.records.isNotEmpty() }
+}
+
 private data class PreparedBackup(
     val dbData: SubscriptionConfigSnapshot?,
     val storeEntries: Map<String, String>,
     val subscriptions: List<RawSubscription>,
     val ledgerConfig: LedgerConfig?,
+    val ledgerRecords: LedgerRecordsBackup?,
 )
 
 object BackupManager {
     private val mutationMutex = Mutex()
 
-    suspend fun exportData(): File = mutationMutex.withLock {
-        withContext(Dispatchers.IO) { exportLocked(FolderUtils.sharedDir) }
+    suspend fun exportData(includeLedgerRecords: Boolean = false): File = mutationMutex.withLock {
+        withContext(Dispatchers.IO) { exportLocked(FolderUtils.sharedDir, includeLedgerRecords) }
     }
 
     /** A point-in-time settings/subscription/DB image; no live SQLite or WAL files are copied. */
-    suspend fun captureEntries(): Map<String, String> =
-        mutationMutex.withLock { captureEntriesLocked() }
+    suspend fun captureEntries(includeLedgerRecords: Boolean = false): Map<String, String> =
+        mutationMutex.withLock { captureEntriesLocked(includeLedgerRecords) }
 
-    private suspend fun captureEntriesLocked(): Map<String, String> =
+    private suspend fun captureEntriesLocked(includeLedgerRecords: Boolean = false): Map<String, String> =
         SubscriptionRepository.withBackupSnapshot { snapshot ->
+            // Capture all included ledgers and configuration while ledger writers are excluded.
+            val ledgerEntries = LedgerStore.captureBackupEntries(includeLedgerRecords)
             // The transaction prevents DB writers while the settings lock captures all values.
             Db.withTransaction {
                 val database = Db.subscriptionConfigStore.capture()
@@ -59,7 +68,7 @@ object BackupManager {
                     snapshot.subscriptions.values.forEach { subs ->
                         put("subscription/${subs.id}.json", json.encodeToString(subs))
                     }
-                    put("store/gongde_ledger.json", LedgerStore.encodeConfig())
+                    putAll(ledgerEntries)
                 }
             }
         }
@@ -128,8 +137,8 @@ object BackupManager {
         }
     }
 
-    private suspend fun exportLocked(directory: File): File {
-        val entries = captureEntriesLocked()
+    private suspend fun exportLocked(directory: File, includeLedgerRecords: Boolean = false): File {
+        val entries = captureEntriesLocked(includeLedgerRecords)
         val tempDir = FolderUtils.createGkdTempDir()
         try {
             entries.forEach { (path, text) ->
@@ -154,7 +163,7 @@ object BackupManager {
         }
     }
 
-    suspend fun importData(uri: Uri): BackupImportResult = mutationMutex.withLock {
+    suspend fun importData(uri: Uri, restoreLedgerRecords: Boolean = false): BackupImportResult = mutationMutex.withLock {
         var committed: BackupImportResult? = null
         try {
             withContext(Dispatchers.IO) {
@@ -175,7 +184,7 @@ object BackupManager {
                     }
                     zipFile.delete()
 
-                    val prepared = prepareBackup(unzipDir)
+                    val prepared = prepareBackup(unzipDir, restoreLedgerRecords)
                     currentCoroutineContext().ensureActive()
                     withContext(NonCancellable) {
                         val result = applyPreparedBackup(prepared)
@@ -193,59 +202,53 @@ object BackupManager {
 
     private suspend fun applyPreparedBackup(prepared: PreparedBackup): BackupCommitResult<Int> =
         SubscriptionRepository.withBackupTransaction(prepared.subscriptions) { archivedSubscriptions ->
-            AppStore.withBackupRestore(prepared.storeEntries) {
-                val ledgerBackup = LedgerStore.captureConfigBackupState()
-                try {
-                    val skipped = SubscriptionPersistence.withBodyTransaction { journal ->
-                    val current = Db.subscriptionConfigStore.capture()
-                    val plan = planSubscriptionRestore(
-                        database = completeSubscriptionMetadata(prepared.dbData, archivedSubscriptions),
-                        subscriptions = archivedSubscriptions,
-                        existing = current,
-                        hasExistingBody = journal::hasExistingBody,
-                        readLocalPlaceholder = {
-                            if (journal.hasLegacySidecar(LOCAL_SUBS_ID)) null
-                            else SubscriptionFileStore.readSmallBody(LOCAL_SUBS_ID, maxBytes = 4096)
-                        },
-                    )
-                    if (plan.conflictingIds.isNotEmpty()) {
-                        LogUtils.d("保留现有同 ID 订阅及配置", "count=" + plan.conflictingIds.size)
-                    }
-                    val currentItems = current.subsItems.associateBy { it.id }
-                    val importItems = plan.database.subsItems.map { archived ->
-                        val previous = currentItems[archived.id] ?: return@map archived
-                        // Only the automatically-created pristine local placeholder may be replaced.
-                        archived.copy(
-                            ctime = previous.ctime,
-                            order = previous.order,
-                            mtime = nextSubscriptionMtime(previous.mtime),
-                        ).also { Db.subsItemDao.upsert(it) }
-                    }
-                    val itemsById = importItems.associateBy { it.id }
-                    val skippedConfigs = Db.subscriptionConfigStore.merge(plan.database.copy(
-                        subsItems = importItems.filterNot { it.id in currentItems },
-                    ))
-                    journal.stageAndInstall(plan.subscriptions.map { body ->
-                        SubscriptionBodyChange(
-                            id = body.id,
-                            previousMtime = currentItems[body.id]?.mtime,
-                            nextMtime = itemsById.getValue(body.id).mtime,
-                            body = body,
+            LedgerStore.withBackupRestore(prepared.ledgerConfig, prepared.ledgerRecords) { applyLedger ->
+                AppStore.withBackupRestore(prepared.storeEntries) {
+                    SubscriptionPersistence.withBodyTransaction { journal ->
+                        val current = Db.subscriptionConfigStore.capture()
+                        val plan = planSubscriptionRestore(
+                            database = completeSubscriptionMetadata(prepared.dbData, archivedSubscriptions),
+                            subscriptions = archivedSubscriptions,
+                            existing = current,
+                            hasExistingBody = journal::hasExistingBody,
+                            readLocalPlaceholder = {
+                                if (journal.hasLegacySidecar(LOCAL_SUBS_ID)) null
+                                else SubscriptionFileStore.readSmallBody(LOCAL_SUBS_ID, maxBytes = 4096)
+                            },
                         )
-                    })
-                    plan.skippedOrphanConfigs + skippedConfigs
-                }
-                    prepared.ledgerConfig?.let(LedgerStore::saveConfig)
-                    skipped
-                } catch (error: Throwable) {
-                    runCatching { LedgerStore.restoreConfigBackupState(ledgerBackup) }
-                        .exceptionOrNull()?.let(error::addSuppressed)
-                    throw error
+                        if (plan.conflictingIds.isNotEmpty()) {
+                            LogUtils.d("保留现有同 ID 订阅及配置", "count=" + plan.conflictingIds.size)
+                        }
+                        val currentItems = current.subsItems.associateBy { it.id }
+                        val importItems = plan.database.subsItems.map { archived ->
+                            val previous = currentItems[archived.id] ?: return@map archived
+                            // Only the automatically-created pristine local placeholder may be replaced.
+                            archived.copy(
+                                ctime = previous.ctime,
+                                order = previous.order,
+                                mtime = nextSubscriptionMtime(previous.mtime),
+                            ).also { Db.subsItemDao.upsert(it) }
+                        }
+                        val itemsById = importItems.associateBy { it.id }
+                        val skippedConfigs = Db.subscriptionConfigStore.merge(plan.database.copy(
+                            subsItems = importItems.filterNot { it.id in currentItems },
+                        ))
+                        journal.stageAndInstall(plan.subscriptions.map { body ->
+                            SubscriptionBodyChange(
+                                id = body.id,
+                                previousMtime = currentItems[body.id]?.mtime,
+                                nextMtime = itemsById.getValue(body.id).mtime,
+                                body = body,
+                            )
+                        })
+                        applyLedger()
+                        plan.skippedOrphanConfigs + skippedConfigs
+                    }
                 }
             }
         }
 
-    private suspend fun prepareBackup(unzipDir: File): PreparedBackup =
+    private suspend fun prepareBackup(unzipDir: File, restoreLedgerRecords: Boolean): PreparedBackup =
         withContext(Dispatchers.IO) {
             val dbFile = unzipDir.resolve("db.json")
             val dbData = if (dbFile.exists() && dbFile.isFile) {
@@ -286,11 +289,15 @@ object BackupManager {
             } else {
                 emptyList()
             }
+            val ledgerRecords = withContext(Dispatchers.Default) {
+                readLedgerRecordsBackup(unzipDir.resolve("ledger_records.json"), restoreLedgerRecords)
+            }
             PreparedBackup(
                 dbData = dbData,
                 storeEntries = storeEntries.toMap(),
                 subscriptions = subscriptions,
                 ledgerConfig = ledgerConfig,
+                ledgerRecords = ledgerRecords,
             )
         }
 }

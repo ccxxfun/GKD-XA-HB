@@ -9,10 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import li.gkd.app.MainViewModel
 import li.gkd.app.ledger.LedgerConfig
 import li.gkd.app.ledger.LedgerRenderer
@@ -29,6 +32,7 @@ import li.gkd.app.util.ToastUtils.toast
 @Composable
 fun LedgerSettingsPage() {
     val mainVm = MainViewModel.requireCurrent()
+    val scope = rememberCoroutineScope()
     val initial = remember { LedgerStore.config() }
 
     var textTemplate by rememberSaveable { mutableStateOf(initial.textTemplate) }
@@ -64,12 +68,17 @@ fun LedgerSettingsPage() {
             toast("模板错误：" + (check.exceptionOrNull()?.message ?: "未知错误"))
             return
         }
-        runCatching { LedgerStore.saveConfig(config) }
-            .onSuccess {
+        scope.launch {
+            try {
+                LedgerStore.saveConfig(config)
                 toast("模板已保存")
                 mainVm.popPage()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                toast(error.message ?: "保存失败")
             }
-            .onFailure { toast(it.message ?: "保存失败") }
+        }
     }
 
     GkPageScaffold(

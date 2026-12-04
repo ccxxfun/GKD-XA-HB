@@ -39,6 +39,7 @@ internal class LedgerDb(context: Context) : SQLiteOpenHelper(
 internal object LedgerDao {
     fun insert(db: SQLiteDatabase, record: LedgerRecord): Long {
         val values = ContentValues().apply {
+            if (record.id > 0) put("id", record.id)
             put("sender", record.sender)
             put("amount_cents", record.amountCents)
             put("remark_raw", record.remarkRaw)
@@ -76,7 +77,7 @@ internal object LedgerDao {
             "ABS(received_at - $at) ASC",
             "1",
         ).use { cursor ->
-            return if (cursor.moveToFirst()) cursor.toRecord() else null
+            return if (cursor.moveToFirst()) cursor.toLedgerRecord() else null
         }
     }
 
@@ -103,7 +104,7 @@ internal object LedgerDao {
             "records", null, selection, selectionArgs, null, null,
             "received_at ASC, id ASC",
         ).use { cursor ->
-            while (cursor.moveToNext()) result.add(cursor.toRecord())
+            while (cursor.moveToNext()) result.add(cursor.toLedgerRecord())
         }
         return result
     }
@@ -128,7 +129,7 @@ internal object LedgerDao {
 
     fun get(db: SQLiteDatabase, id: Long): LedgerRecord? {
         db.query("records", null, "id = ?", arrayOf(id.toString()), null, null, null).use { cursor ->
-            return if (cursor.moveToFirst()) cursor.toRecord() else null
+            return if (cursor.moveToFirst()) cursor.toLedgerRecord() else null
         }
     }
 
@@ -158,7 +159,29 @@ internal object LedgerDao {
         return db.delete("records", "id = ?", arrayOf(id.toString()))
     }
 
-    private fun Cursor.toRecord(): LedgerRecord {
+    fun listAll(db: SQLiteDatabase): List<LedgerRecord> {
+        val records = mutableListOf<LedgerRecord>()
+        db.query("records", null, null, null, null, null, "id ASC").use { cursor ->
+            while (cursor.moveToNext()) records += cursor.toLedgerRecord()
+        }
+        return records
+    }
+
+    fun replaceAll(db: SQLiteDatabase, records: List<LedgerRecord>) {
+        db.beginTransaction()
+        try {
+            db.delete("records", null, null)
+            records.forEach { record ->
+                require(record.id > 0) { "红包记录 ID 无效" }
+                insert(db, record)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun Cursor.toLedgerRecord(): LedgerRecord {
         return LedgerRecord(
             id = getLong(getColumnIndexOrThrow("id")),
             sender = getString(getColumnIndexOrThrow("sender")),

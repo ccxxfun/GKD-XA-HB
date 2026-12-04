@@ -3,6 +3,7 @@ package li.gkd.app.ledger
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.charset.StandardCharsets
@@ -100,9 +101,9 @@ class LedgerExportTest {
         val legacyBackupWithHistoricalDefault = """{"appName":"微信","groupBySender":true}"""
         val migratedLegacy = decodeLedgerConfig(legacyBackupWithHistoricalDefault)
         assertFalse(migratedLegacy.groupBySender)
-        assertTrue(migratedLegacy.groupBySenderDefaultMigrated)
+        assertTrue(migratedLegacy.groupBySenderOffMigrationV1)
 
-        val configAfterUserChange = LedgerConfig.Default.copy(groupBySender = true)
+        val configAfterUserChange = LedgerConfig.Default.copy(groupBySender = true, groupBySenderOffMigrationV1 = true)
         val explicitlyEnabledAfterMigration = Json { encodeDefaults = true }
             .encodeToString(LedgerConfig.serializer(), configAfterUserChange)
         assertTrue(decodeLedgerConfig(explicitlyEnabledAfterMigration).groupBySender)
@@ -133,6 +134,44 @@ class LedgerExportTest {
         val raw = Json { encodeDefaults = true; prettyPrint = true }
             .encodeToString(LedgerConfig.serializer(), config)
         assertEquals(config, decodeLedgerConfig(raw))
+    }
+
+    @Test
+    fun ledgerRecordsBackupRoundTripsRecordsAndRejectsUnsupportedFormat() {
+        val date = LocalDate.of(2026, 11, 30)
+        val record = LedgerRecord(
+            id = 42,
+            sender = "张三",
+            amountCents = 250,
+            remarkRaw = "供花",
+            remark = "供花",
+            remarkIsDefault = false,
+            receivedAt = date.atTime(12, 30).atZone(java.time.ZoneId.of("Asia/Shanghai"))
+                .toInstant().toEpochMilli(),
+            receivedDate = date.toString(),
+            rawTexts = "张三的红包\\n2.50元\\n供花",
+        )
+        val json = Json { encodeDefaults = true }
+        val serialized = json.encodeToString(LedgerRecordsBackup.serializer(), LedgerRecordsBackup(records = listOf(record)))
+        val decoded = json.decodeFromString(LedgerRecordsBackup.serializer(), serialized)
+        assertEquals(LedgerRecordsBackup.CURRENT_FORMAT_VERSION, decoded.formatVersion)
+        assertEquals(listOf(record), decoded.records)
+        val invalidRecord = record.copy(sender = " ")
+        val invalidRecordJson = json.encodeToString(
+            LedgerRecordsBackup.serializer(),
+            LedgerRecordsBackup(records = listOf(invalidRecord)),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            LedgerStore.validateRecordsBackupJson(invalidRecordJson)
+        }
+
+        val invalidVersion = json.encodeToString(
+            LedgerRecordsBackup.serializer(),
+            LedgerRecordsBackup(formatVersion = LedgerRecordsBackup.CURRENT_FORMAT_VERSION + 1, records = listOf(record)),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            LedgerStore.validateRecordsBackupJson(invalidVersion)
+        }
     }
 
     @Test
