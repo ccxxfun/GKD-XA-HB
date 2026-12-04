@@ -197,17 +197,6 @@ fun LedgerSettingsPage() {
                 }
             }
 
-            item(key = "raw-backup") {
-                PreferenceGroup(title = "配置备份（应用完整备份）") {
-                    li.gkd.app.ui.component.GkSettingItem(
-                        title = "红包账本配置随完整备份保存",
-                        subtitle = "通过 设置 → 备份恢复 → 导出/导入备份，配置会与其他 GKD 数据一起备份恢复",
-                        imageVector = null,
-                        onClick = null,
-                    )
-                }
-            }
-
             item(key = "help") {
                 PreferenceGroup(title = "可用占位符") {
                     GkFormTextField(

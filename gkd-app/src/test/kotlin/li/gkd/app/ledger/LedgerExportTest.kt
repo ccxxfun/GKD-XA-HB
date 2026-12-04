@@ -96,6 +96,16 @@ class LedgerExportTest {
 
         val legacyBackupWithoutMergeField = """{"appName":"微信"}"""
         assertFalse(decodeLedgerConfig(legacyBackupWithoutMergeField).groupBySender)
+
+        val legacyBackupWithHistoricalDefault = """{"appName":"微信","groupBySender":true}"""
+        val migratedLegacy = decodeLedgerConfig(legacyBackupWithHistoricalDefault)
+        assertFalse(migratedLegacy.groupBySender)
+        assertTrue(migratedLegacy.groupBySenderDefaultMigrated)
+
+        val configAfterUserChange = LedgerConfig.Default.copy(groupBySender = true)
+        val explicitlyEnabledAfterMigration = Json { encodeDefaults = true }
+            .encodeToString(LedgerConfig.serializer(), configAfterUserChange)
+        assertTrue(decodeLedgerConfig(explicitlyEnabledAfterMigration).groupBySender)
     }
 
     @Test

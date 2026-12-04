@@ -45,6 +45,8 @@ data class LedgerConfig(
     val emptyTemplate: String = "今日暂无红包。",
     val filenameTemplate: String = "{date}_红包记录.txt",
     val groupBySender: Boolean = false,
+    /** True only when the migration that turns off the historical merge default has run. */
+    val groupBySenderDefaultMigrated: Boolean = true,
     val autoBack: Boolean = true,
     val maxRemarkLength: Int = 50,
     val minAmountCents: Long = 1,
@@ -68,7 +70,13 @@ fun decodeLedgerConfig(raw: String): LedgerConfig {
             config.emptyTemplate == LedgerConfig.Default.emptyTemplate &&
             config.filenameTemplate == LedgerConfig.Default.filenameTemplate
     val migrateLegacyLayout = !hasCurrentLayout && !hasCurrentRedPacketDefaults
+    // The historical default was merge=true. For profiles missing our migration marker,
+    // switch only the default/legacy value off once; preserve any explicit user choice on.
+    val groupBySenderMigrationApplied = "groupBySenderDefaultMigrated" in fields
+    val migrateSenderMergeDefault = !groupBySenderMigrationApplied && config.groupBySender
     return config.copy(
+        groupBySender = if (migrateSenderMergeDefault) false else config.groupBySender,
+        groupBySenderDefaultMigrated = true,
         textTemplate = when {
             config.textTemplate == "今日善款 {items}，今日合计功德善款{total}元。" ||
                 config.textTemplate == "今日善款\n{items}\n今日合计功德善款{total}元。" -> LedgerConfig.Default.textTemplate
