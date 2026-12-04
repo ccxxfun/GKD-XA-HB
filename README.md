@@ -48,7 +48,6 @@
 | ---- | ---- |
 | **AI 生成规则（多服务商）** | 新增「AI 服务商」列表页，可同时保存多套协议 / 地址 / 密钥 / 模型池，点选圆点即切换当前服务商 |
 | **服务商详情页签** | 拆成「配置 / 模型」两页：Base URL、API Key（可显隐）、端点模式（Chat Completions / Responses）、`anthropic-version`、自定义请求头、系统提示词与生成参数 |
-| **红包账本（内置）** | 新增规则动作 `ledger`：在红包领取结果页提取发送人 / 金额 / 备注，清洗后写入 SQLite，按天生成可自定义模板的文本；详见 [docs/ledger.md](docs/ledger.md) |
 | **模型管理** | 支持远端拉取并按 Model ID 合并、关键字搜索、多选批量删除、逐个编辑上下文长度与思考标记 |
 | **测试连接** | 直接读取远端 `/models` 并把返回模型并入列表，结果行内即时反馈 |
 | **自动迁移** | 首次启动把旧的单份 AI 配置迁移为一个服务商，无需重填 |
@@ -77,8 +76,9 @@
 
 | 项目 | 说明 |
 | ---- | ---- |
-| 本仓库 | [84593320z/GKD-XA](https://github.com/84593320z/GKD-XA) |
-| 直接来源 | [hanchuan8/gkd-miuix](https://github.com/hanchuan8/gkd-miuix)（本融合版在其基础上开发） |
+| 本仓库 | [ccxxfun/GKD-XA-HB](https://github.com/ccxxfun/GKD-XA-HB) |
+| 直接来源 | [84593320z/GKD-XA](https://github.com/84593320z/GKD-XA) |
+| 融合基础 | [hanchuan8/gkd-miuix](https://github.com/hanchuan8/gkd-miuix) |
 | 上游 | [gkd-kit/gkd](https://github.com/gkd-kit/gkd) |
 | AI 生成规则 | 移植自 [fjjzy/gkd-plus](https://github.com/fjjzy/gkd-plus)（GPL-3.0） |
 | 文档 / 选择器说明 | 仍可参考 <https://gkd.li> |
@@ -86,7 +86,7 @@
 
 ## 安装
 
-从本仓库 [Releases](https://github.com/84593320z/GKD-XA/releases) 下载安装包。
+从本仓库 [Releases](https://github.com/ccxxfun/GKD-XA-HB/releases) 下载安装包。
 
 构建需要 JDK 21 与 Android SDK 37，Gradle wrapper 使用仓库固定版本。发布包需配置固定签名；日常验证可用 `assembleGkdPerf`。升级前请导出备份，Android 不保证能覆盖安装较低版本，v1.5.2 私有目录也不由旧版直接读取。
 
@@ -139,9 +139,3 @@
 默认不内置规则，需自行添加本地规则或通过订阅链接获取远程规则。
 
 第三方订阅可参考：<https://github.com/topics/gkd-subscription>
-
-## 反馈
-
-问题与建议请提交到本仓库 Issues：
-
-<https://github.com/84593320z/GKD-XA/issues>
