@@ -18,6 +18,15 @@ data class ReplaceText(
 )
 
 @Serializable
+data class WeComSendRecord(
+    val date: String,
+    val sentAt: String,
+    val slot: String,
+    val status: String,
+    val detail: String = "",
+)
+
+@Serializable
 data class LedgerConfig(
     val appName: String = "微信",
     val defaultTexts: List<String> = listOf(
@@ -53,6 +62,12 @@ data class LedgerConfig(
     val minAmountCents: Long = 1,
     val maxAmountCents: Long = 20_000_000,
     val dedupeWindowMillis: Long = 60_000,
+    val wecomEnabled: Boolean = false,
+    val wecomWebhook: String = "",
+    val wecomDailyTime: String = "20:00",
+    val wecomLastSentDate: String = "",
+    val wecomLastSentSlot: String = "",
+    val wecomHistory: List<WeComSendRecord> = emptyList(),
 ) {
     companion object {
         val Default = LedgerConfig()
@@ -85,7 +100,11 @@ fun decodeLedgerConfig(raw: String): LedgerConfig {
     // to change it, so a true value from before this migration is the old default. Explicit
     // post-migration choices are protected by the versioned marker.
     val mergeMigrationApplied = "groupBySenderOffMigrationV1" in fields
+    val dailyTime = runCatching { java.time.LocalTime.parse(config.wecomDailyTime) }.getOrNull()
     return config.copy(
+        wecomDailyTime = if (dailyTime != null) config.wecomDailyTime else "20:00",
+        wecomWebhook = runCatching { validateWeComWebhook(config.wecomWebhook) }.getOrDefault(""),
+        wecomHistory = config.wecomHistory.takeLast(1000),
         groupBySender = if (!mergeMigrationApplied) false else config.groupBySender,
         groupBySenderOffMigrationV1 = true,
         textTemplate = when {

@@ -322,6 +322,15 @@
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
+            android:name="li.gkd.app.ledger.LedgerDailyPushReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name="li.gkd.app.receiver.BootReceiver"
             android:exported="false">
             <intent-filter>

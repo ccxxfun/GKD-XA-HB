@@ -25,6 +25,11 @@ class BackupFormatTest {
         val config = li.gkd.app.ledger.LedgerConfig.Default.copy(
             textTemplate = "自定义日报 {items}",
             autoBack = false,
+            wecomEnabled = true,
+            wecomWebhook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=restore-test",
+            wecomDailyTime = "21:00",
+            wecomLastSentSlot = "2026-12-04 21:00",
+            wecomHistory = listOf(li.gkd.app.ledger.WeComSendRecord("2026-12-04", "2026-12-04 21:00:02", "2026-12-04 21:00", "成功", "2 条消息")),
         )
         val entryPath = "store/gongde_ledger.json"
         val raw = kotlinx.serialization.json.Json { encodeDefaults = true }

@@ -9,6 +9,9 @@ data object LedgerRoute : NavKey
 @Serializable
 data object LedgerSettingsRoute : NavKey
 
+@Serializable
+data object LedgerWeComSettingsRoute : NavKey
+
 const val LEDGER_RULE_EXAMPLE = """
 // GKD-XA 本地应用规则：自动领取微信红包并在结算页入账
 // 粘贴到 首页-订阅-本地订阅-应用规则-微信。请替换原自动领取规则组，避免重复启用旧的“结算页返回”规则。

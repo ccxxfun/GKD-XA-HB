@@ -130,6 +130,12 @@ class LedgerExportTest {
             minAmountCents = 5,
             maxAmountCents = 9000,
             dedupeWindowMillis = 1234,
+            wecomEnabled = true,
+            wecomWebhook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test",
+            wecomDailyTime = "21:35",
+            wecomLastSentDate = "2026-12-04",
+            wecomLastSentSlot = "2026-12-04 21:35",
+            wecomHistory = listOf(WeComSendRecord("2026-12-04", "2026-12-04 21:35:02", "2026-12-04 21:35", "成功", "2 条消息")),
         )
         val raw = Json { encodeDefaults = true; prettyPrint = true }
             .encodeToString(LedgerConfig.serializer(), config)

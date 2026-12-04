@@ -18,6 +18,7 @@ import li.gkd.app.priv.CrashRecovery
 class BootReceiver : BroadcastReceiver() {                                   // line 8
     override fun onReceive(context: Context, intent: Intent) {               // line 10
         if (intent.action == Intent.ACTION_BOOT_COMPLETED && !CrashRecovery.isRecoveryBlocked) {
+            li.gkd.app.ledger.LedgerDailyPushScheduler.reschedule(context)
             // Application.onCreate now only begins migration. The conflated synchronizer
             // waits asynchronously; never read settings or hold this broadcast for file copies.
             RuntimeStateSynchronizer.requestSync(loc = "boot")

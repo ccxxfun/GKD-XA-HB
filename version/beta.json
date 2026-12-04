@@ -1,14 +1,14 @@
 {
-  "versionCode": 170,
-  "versionName": "1.5.19",
-  "changelog": "v1.5.19\n\n- 连续红包重用 LuckyMoney Activity 时重置一次性入账额度\n- 结果页延迟返回前核对页面代次，防止误退聊天列表\n- 页面已切换时忽略陈旧无障碍动作",
-  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.19/GKD-XA-v1.5.19.apk",
+  "versionCode": 171,
+  "versionName": "1.5.20",
+  "changelog": "v1.5.20\n\n- 新增企业微信机器人红包日报每日推送与测试按钮，推送设置独立于模板/文字清洗\n- 日报元信息与正文分两条纯文本发送，正文按当天统计模板生成；超长内容按字节上限分段\n- 修改推送时间后按新时间重新安排发送；发送结果和历史纳入红包账本原生备份恢复",
+  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.20/GKD-XA-v1.5.20.apk",
   "fileSize": 0,
   "versionLogs": [
     {
-      "name": "1.5.19",
-      "code": 170,
-      "desc": "- 连续红包重用 LuckyMoney Activity 时重置一次性入账额度\n- 结果页延迟返回前核对页面代次，防止误退聊天列表"
+      "name": "1.5.20",
+      "code": 171,
+      "desc": "- 新增企业微信机器人红包日报每日推送与测试按钮，推送设置独立于模板/文字清洗\n- 日报元信息与正文分两条纯文本发送，正文按当天统计模板生成；超长内容按字节上限分段\n- 修改推送时间后按新时间重新安排发送；发送结果和历史纳入红包账本原生备份恢复"
     },
     {
       "name": "1.5.18",

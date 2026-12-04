@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import li.gkd.app.MainActivity
 import li.gkd.app.MainViewModel
+import li.gkd.app.feature.ledger.LedgerWeComSettingsRoute
 import li.gkd.app.app
 import li.gkd.app.ledger.LedgerRecord
 import li.gkd.app.ui.component.GkAlertDialog
@@ -352,6 +353,11 @@ fun LedgerPage() {
                         title = "模板与文字清洗",
                         subtitle = "日报格式、默认祝福语、删除词、自动返回",
                         onClick = { mainVm.navigatePage(LedgerSettingsRoute) },
+                    )
+                    GkSettingItem(
+                        title = "企业微信机器人推送",
+                        subtitle = "推送时间、机器人地址、发送记录",
+                        onClick = { mainVm.navigatePage(LedgerWeComSettingsRoute) },
                     )
                     GkSettingItem(
                         title = "复制自动领取入账规则",

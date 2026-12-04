@@ -3,6 +3,8 @@ package li.gkd.app.feature.ledger
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -82,7 +84,7 @@ fun LedgerSettingsPage() {
     }
 
     GkPageScaffold(
-        title = "红包账本模板",
+        title = "红包账本设置",
         navigationIcon = {
             PerfIconButton(
                 imageVector = PerfIcon.ArrowBack,

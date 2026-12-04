@@ -48,6 +48,13 @@ object LedgerStore {
         }.getOrDefault(LedgerConfig.Default)
     }
 
+    fun wecomHistory(): List<WeComSendRecord> = config().wecomHistory
+
+    suspend fun appendWeComHistory(record: WeComSendRecord) {
+        val current = config()
+        saveConfig(current.copy(wecomHistory = (current.wecomHistory + record).takeLast(1000)))
+    }
+
     suspend fun saveConfig(config: LedgerConfig) {
         mutex.withLock {
             withContext(Dispatchers.IO) {
@@ -57,6 +64,7 @@ object LedgerStore {
             }
         }
         _revision.update { it + 1 }
+        LedgerDailyPushScheduler.reschedule(app)
     }
 
     suspend fun captureBackupEntries(includeRecords: Boolean): Map<String, String> = mutex.withLock {
@@ -99,7 +107,10 @@ object LedgerStore {
             block = block,
         )
     } finally {
-        if (config != null || records != null) _revision.update { it + 1 }
+        if (config != null || records != null) {
+            _revision.update { it + 1 }
+            LedgerDailyPushScheduler.reschedule(app)
+        }
     }
 
     /** Serialize the exact configuration object as a standalone, portable JSON backup. */
@@ -165,6 +176,30 @@ object LedgerStore {
                     )
                 }
             }
+        }
+    }
+
+    suspend fun sendWeComTest(webhook: String): Result<Int> = withContext(Dispatchers.IO) {
+        val at = java.time.LocalDateTime.now(ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        sendWeComTextMessages(
+            webhook,
+            listOf("红包账本推送测试\n测试时间：$at（设备本地时间）", "如果你收到此消息，机器人 Webhook 配置可用。"),
+        )
+    }
+
+    suspend fun sendWeComDailyNow(): Result<Int> = withContext(Dispatchers.IO) {
+        val config = config()
+        val now = java.time.LocalDateTime.now(ZoneId.systemDefault())
+        val day = snapshotForPush(now.toLocalDate(), config)
+        val at = now.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        val header = "红包账本日报\n统计日期：${now.toLocalDate()}\n统计截止：$at（设备本地时间）\n统计区间：${now.toLocalDate()} 00:00 至 ${now.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}（结束时刻不包含）"
+        sendWeComTextMessages(config.wecomWebhook, listOf(header, day.text.trimEnd()))
+    }
+
+    suspend fun snapshotForPush(date: LocalDate, settings: LedgerConfig = config()): LedgerDay = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            LedgerRenderer.build(date, LedgerDao.listByDate(db.writableDatabase, date.toString()), settings)
         }
     }
 

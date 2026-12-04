@@ -27,6 +27,8 @@ import li.gkd.app.feature.ledger.LedgerPage
 import li.gkd.app.feature.ledger.LedgerRoute
 import li.gkd.app.feature.ledger.LedgerSettingsPage
 import li.gkd.app.feature.ledger.LedgerSettingsRoute
+import li.gkd.app.feature.ledger.LedgerWeComSettingsPage
+import li.gkd.app.feature.ledger.LedgerWeComSettingsRoute
 import li.gkd.app.feature.log.ActivityLogPage
 import li.gkd.app.feature.log.ActivityLogRoute
 import li.gkd.app.feature.settings.AdvancedPage
@@ -114,6 +116,7 @@ private fun NavEntryBuilder.mainRoutes() {
     entry<ActionLogRoute> { ActionLogPage(it) }
     entry<LedgerRoute> { LedgerPage() }
     entry<LedgerSettingsRoute> { LedgerSettingsPage() }
+    entry<LedgerWeComSettingsRoute> { LedgerWeComSettingsPage() }
     entry<ImagePreviewRoute> { ImagePreviewPage(it) }
     entry<UpsertRuleGroupRoute>(transition = NavTransitions.Modal) { UpsertRuleGroupPage(it) }
     entry<CategoryEditorRoute>(transition = NavTransitions.Modal) { CategoryEditorPage(it) }

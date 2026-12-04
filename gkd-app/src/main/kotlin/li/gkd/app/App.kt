@@ -365,6 +365,7 @@ class App : Application() {
         NotificationChannels.initialize()
         AppInfoRepository.initialize()
         initA11yFeat()
+        li.gkd.app.ledger.LedgerDailyPushScheduler.reschedule(this)
         initPrivilege()
         requestPrivilegeRecovery()
         appScope.launchLogged(Dispatchers.IO) {
