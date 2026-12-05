@@ -15,7 +15,7 @@ data object LedgerWeComSettingsRoute : NavKey
 const val LEDGER_RULE_EXAMPLE = """
 // GKD-XA 本地应用规则：自动领取微信红包并在结算页入账
 // 粘贴到 首页-订阅-本地订阅-应用规则-微信。请替换原自动领取规则组，避免重复启用旧的“结算页返回”规则。
-// 规则 3 使用 ledger 动作：入账成功后才按红包账本设置返回；解析失败时会留在页面等待重试。
+// 规则 3 使用 ledger 动作：入账成功后按红包账本设置返回；解析或返回动作失败时保留规则额度。
 {
   id: 'com.tencent.mm',
   name: '微信',
@@ -29,7 +29,7 @@ const val LEDGER_RULE_EXAMPLE = """
     {
       key: 1,
       name: '点击别人发的红包',
-      matchDelay: 500,
+      actionDelay: 500,
       matches: [
         'LinearLayout[childCount=1] >2 @FrameLayout[clickable=true] >3 [childCount=1] <2 LinearLayout +(1,2) RelativeLayout > [text="微信红包"]',
       ],
@@ -51,7 +51,7 @@ const val LEDGER_RULE_EXAMPLE = """
     {
       key: 2,
       name: '点击红包-开',
-      matchDelay: 1000,
+      actionDelay: 1000,
       preKeys: [1],
       matches: [
         '@Button[desc="开" || desc="開"] -(2,3) LinearLayout >2 [text$="红包" || text$="紅包"]',

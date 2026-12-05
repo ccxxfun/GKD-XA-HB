@@ -26,8 +26,8 @@ android {
     namespace = "li.gkd.app"
     defaultConfig {
         applicationId = "li.songe.gkdx"
-        versionCode = 171
-        versionName = "1.5.20"
+        versionCode = 172
+        versionName = "1.5.21"
         testInstrumentationRunner = "li.gkd.app.ledger.LedgerSmokeInstrumentation"
 
         vectorDrawables {

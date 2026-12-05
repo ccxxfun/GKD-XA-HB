@@ -40,7 +40,7 @@ Debug 版包名带 `.debug`；日常测试也可以构建 `assembleGkdPerf`。
 
 ## 自定义规则(自用)
 
-以下是自用的微信自动领取与红包账本规则。两步领取动作分别加了 500 ms 和 1000 ms 固定匹配延时，放慢连续触发节奏；不是随机延时。复制整个对象，按上方步骤粘贴到本地订阅的微信应用规则中，并停用会在红包结果页直接返回的旧规则组。
+以下是自用的微信自动领取与红包账本规则。规则 1 和 2 使用 `actionDelay`：分别在红包节点、开按钮命中后等待 500 ms 和 1000 ms 再点击，因此每次匹配动作都会按此节奏执行。这里不使用 `matchDelay`，因为它是在 Activity 状态变化后限制匹配时机，不是每次动作的节流。复制整个对象，按上方步骤粘贴到本地订阅的微信应用规则中，并停用会在红包结果页直接返回的旧规则组。
 
 ```js
 // GKD-XA 本地应用规则：自动领取微信红包并在结算页入账
@@ -59,7 +59,7 @@ Debug 版包名带 `.debug`；日常测试也可以构建 `assembleGkdPerf`。
     {
       key: 1,
       name: '点击别人发的红包',
-      matchDelay: 500,
+      actionDelay: 500,
       matches: [
         'LinearLayout[childCount=1] >2 @FrameLayout[clickable=true] >3 [childCount=1] <2 LinearLayout +(1,2) RelativeLayout > [text="微信红包"]',
       ],
@@ -81,7 +81,7 @@ Debug 版包名带 `.debug`；日常测试也可以构建 `assembleGkdPerf`。
     {
       key: 2,
       name: '点击红包-开',
-      matchDelay: 1000,
+      actionDelay: 1000,
       preKeys: [1],
       matches: [
         '@Button[desc="开" || desc="開"] -(2,3) LinearLayout >2 [text$="红包" || text$="紅包"]',
@@ -130,7 +130,7 @@ Debug 版包名带 `.debug`；日常测试也可以构建 `assembleGkdPerf`。
 }
 ```
 
-最后一步使用 `action: 'ledger'`，覆盖 `.plugin.luckymoney.ui.LuckyMoney` 前缀的领取结果页面，并从完整窗口匹配（`matchRoot: true`），避免事件来源只是子节点时漏触发。它仅在解析并接受入账后返回；页面文字尚未加载完整时返回失败，保留动作次数以等待重试。每个结果页面最多成功执行一次。
+最后一步使用 `action: 'ledger'`，覆盖 `.plugin.luckymoney.ui.LuckyMoney` 前缀的领取结果页面，并从完整窗口匹配（`matchRoot: true`），避免事件来源只是子节点时漏触发。解析并写入成功后，只有“红包账本”的自动返回开关开启时才返回；解析失败时等待后续页面事件重试。若全局返回动作执行失败，会保留规则额度，后续重试不会重复记账（账本按发送人、金额、备注和时间窗口去重）。每个结果页最多成功执行一次。
 
 安装更新 APK 会保留既有订阅和开关，**仍需核对本地订阅已开启、新规则已导入、旧红包规则组已停用**。仅更新安装包不会自动完成这些配置。
 

@@ -148,6 +148,18 @@ internal fun <T> runIfTopActivitySnapshotMatches(
     action: () -> T,
 ): T? = if (expected == current) action() else null
 
+/**
+ * Run an action only while the same app/activity remains foregrounded.
+ * TopActivity.number is an event generation and can change while the same WeChat result
+ * Activity remains visible (for example during receipt-page accessibility refreshes), so it
+ * is intentionally not part of this guard.
+ */
+internal fun <T> runIfTopActivityIdentityMatches(
+    expected: TopActivity,
+    current: TopActivity,
+    action: () -> T,
+): T? = if (expected.appId == current.appId && expected.activityId == current.activityId) action() else null
+
 object A11yState {
     private val lock = Any()
 
@@ -166,6 +178,11 @@ object A11yState {
 
     fun <T> withTopActivitySnapshotIfMatches(expected: TopActivity, action: () -> T): T? = synchronized(lock) {
         runIfTopActivitySnapshotMatches(expected, activityRuleFlow.value.topActivity, action)
+    }
+
+    /** Identity-only guard for delayed actions that remain safe across event-generation refreshes. */
+    fun <T> withTopActivityIdentityIfMatches(expected: TopActivity, action: () -> T): T? = synchronized(lock) {
+        runIfTopActivityIdentityMatches(expected, activityRuleFlow.value.topActivity, action)
     }
 
     // Resolving the foreground activity can block on the privileged process. Keep that

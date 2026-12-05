@@ -99,10 +99,38 @@ object A11yRuntime {
         service?.ruleEngine?.onScreenForcedActive()
     }
 
+    internal fun performActionBack(
+        automationBack: () -> Boolean,
+        accessibilityBack: () -> Boolean,
+        keyeventBack: () -> Boolean,
+    ): Boolean = when {
+        automationBack() -> true
+        accessibilityBack() -> true
+        else -> keyeventBack()
+    }
+
     fun performActionBack(): Boolean {
-        val result = privilegeContextFlow.value?.keyevent(KeyEvent.KEYCODE_BACK)
-        if (result == true) return true
-        return A11yService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true
+        val activeService = service ?: return false
+        // Prefer the current engine's own global action. In particular, AutomationService
+        // is a UiAutomation instance, not A11yService; the old fallback skipped it entirely.
+        return performActionBack(
+            automationBack = {
+                uiAutomationFlow.value?.takeIf { it === activeService }?.let {
+                    runCatching { it.performGlobalBack() }.getOrDefault(false)
+                } ?: false
+            },
+            accessibilityBack = {
+                (activeService as? A11yService)?.let {
+                    runCatching {
+                        it.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                    }.getOrDefault(false)
+                } ?: false
+            },
+            keyeventBack = {
+                runCatching { privilegeContextFlow.value?.keyevent(KeyEvent.KEYCODE_BACK) == true }
+                    .getOrDefault(false)
+            },
+        )
     }
 
     suspend fun screenshot(): Bitmap? = service?.screenshot()

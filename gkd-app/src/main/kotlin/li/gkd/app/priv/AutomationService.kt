@@ -57,6 +57,13 @@ class AutomationService private constructor(
 
     override val windowNodeInfo: AccessibilityNodeInfo? get() = uiAutomation.rootInActiveWindow
     override val windowInfos: List<AccessibilityWindowInfo> get() = uiAutomation.windows
+
+    /** UiAutomation is the active accessibility engine in automation mode and can issue global Back. */
+    fun performGlobalBack(): Boolean = try {
+        isAvailable && uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+    } catch (_: RuntimeException) {
+        false
+    }
     private val startTime = android.os.SystemClock.elapsedRealtime()
     override var justStarted: Boolean = true
         get() {

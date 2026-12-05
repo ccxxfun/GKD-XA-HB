@@ -259,12 +259,21 @@ sealed class ActionPerformer(val action: String) {
             val resultActivity = triggerActivity
             if (config.autoBack && canAutoBackFromLedgerResult(resultActivity.appId, resultActivity.activityId)) {
                 delay(350.milliseconds)
-                // The ledger write can outlive its result page. Re-check the full foreground
-                // snapshot (including its activity generation) before sending global Back.
-                A11yState.withTopActivitySnapshotIfMatches(resultActivity) {
+                // The ledger write can outlive its result page. Re-check app/activity identity
+                // before sending global Back. Activity generation can advance on accessibility
+                // refreshes even though the same LuckyMoney result page is still foregrounded.
+                val backResult = A11yState.withTopActivityIdentityIfMatches(resultActivity) {
                     if (canAutoBackFromLedgerResult(resultActivity.appId, resultActivity.activityId)) {
                         A11yRuntime.performActionBack()
+                    } else {
+                        false
                     }
+                }
+                // Keep this action retryable if the result page is still current but the
+                // global Back action failed. LedgerStore deduplicates the already-written packet.
+                if (backResult == false) {
+                    Log.w("GkdLedger", "红包已入账，但自动返回动作失败；保留规则额度等待重试")
+                    return ActionResult(action = action, result = false)
                 }
             }
             return ActionResult(action = action, result = true)
