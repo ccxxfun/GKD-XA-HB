@@ -1,10 +1,20 @@
 {
-  "versionCode": 171,
-  "versionName": "1.5.20",
-  "changelog": "v1.5.20\n\n- 新增企业微信机器人红包日报每日推送与测试按钮，推送设置独立于模板/文字清洗\n- 日报元信息与正文分两条纯文本发送，正文按当天统计模板生成；超长内容按字节上限分段\n- 修改推送时间后按新时间重新安排发送；发送结果和历史纳入红包账本原生备份恢复",
-  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.20/GKD-XA-v1.5.20.apk",
+  "versionCode": 173,
+  "versionName": "1.5.22",
+  "changelog": "v1.5.22\n\n- 红包结算页返回统一改由 GKD 规则执行，ledger 动作只负责解析并入账\n- 新增入账成功后的延时返回规则（默认 800 毫秒），返回延时由规则 actionDelay 控制\n- 账本设置不再控制返回，避免账本动作与独立规则重复返回",
+  "downloadUrl": "https://github.com/84593320z/GKD-XA/releases/download/v1.5.22/GKD-XA-v1.5.22.apk",
   "fileSize": 0,
   "versionLogs": [
+    {
+      "name": "1.5.22",
+      "code": 173,
+      "desc": "- 红包结算页返回统一改由 GKD 规则执行，ledger 动作只负责解析并入账\n- 新增入账成功后的延时返回规则（默认 800 毫秒），返回延时由规则 actionDelay 控制\n- 账本设置不再控制返回，避免账本动作与独立规则重复返回"
+    },
+    {
+      "name": "1.5.21",
+      "code": 172,
+      "desc": "- 修复红包入账后自动返回：同一结果 Activity 的无障碍事件刷新不再误取消返回\n- 修复自动化模式下未向当前 UiAutomation 服务发送全局返回动作\n- 补充返回服务回退顺序与页面身份校验回归测试"
+    },
     {
       "name": "1.5.20",
       "code": 171,

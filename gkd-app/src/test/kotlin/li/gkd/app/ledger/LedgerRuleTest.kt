@@ -23,10 +23,14 @@ class LedgerRuleTest {
         val group = ResolvedAppGroup(rawGroup,
             li.gkd.app.data.RawSubscription(id = -2, name = "Local", version = 0, apps = listOf(app)),
             SubsItem(id = -2, enable = true, order = 0), null, app, true)
-        val ledger = AppRule(rawGroup.rules.last(), group, null)
+        val ledger = AppRule(rawGroup.rules[2], group, null)
+        val back = AppRule(rawGroup.rules[3], group, null)
         assertEquals("ledger", ledger.rule.action)
         assertEquals(1, ledger.rule.actionMaximum)
         assertTrue(ledger.rule.preKeys.isNullOrEmpty())
+        assertEquals("back", back.rule.action)
+        assertEquals(listOf(3), back.rule.preKeys)
+        assertEquals(800L, back.rule.actionDelay)
         assertTrue(ledger.rule.matchRoot == true)
         assertEquals(500L, app.groups.single().rules[0].actionDelay)
         assertEquals(1000L, app.groups.single().rules[1].actionDelay)
@@ -50,7 +54,7 @@ class LedgerRuleTest {
             SubsItem(id = -2, enable = true, order = 0), null, app, true)
         val rules = rawGroup.rules.map { AppRule(it, group, null) }
         rules.forEach { it.bindGroupRules(mapOf(rawGroup to rules)) }
-        val ledger = rules.last()
+        val ledger = rules[2]
         val previous = lastTriggerRule
         try {
             lastTriggerRule = null
@@ -73,7 +77,7 @@ class LedgerRuleTest {
             SubsItem(id = -2, enable = true, order = 0), null, app, true)
         val rules = rawGroup.rules.map { AppRule(it, group, null) }
         rules.forEach { it.bindGroupRules(mapOf(rawGroup to rules)) }
-        val ledger = rules.last()
+        val ledger = rules[2]
         ledger.resetState(1000)
         assertTrue(ledger.commitAction(ledger.beginAction(), 1001))
         assertEquals(RuleStatus.Status1, ledger.statusAt(1002))
@@ -94,7 +98,7 @@ class LedgerRuleTest {
             SubsItem(id = -2, enable = true, order = 0), null, app, true)
         val rules = rawGroup.rules.map { AppRule(it, group, null) }
         rules.forEach { it.bindGroupRules(mapOf(rawGroup to rules)) }
-        val ledger = rules.last()
+        val ledger = rules[2]
         val previous = lastTriggerRule
         try {
             lastTriggerRule = rules[1]

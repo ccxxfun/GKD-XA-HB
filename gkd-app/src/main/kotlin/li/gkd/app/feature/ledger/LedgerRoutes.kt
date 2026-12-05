@@ -14,8 +14,8 @@ data object LedgerWeComSettingsRoute : NavKey
 
 const val LEDGER_RULE_EXAMPLE = """
 // GKD-XA 本地应用规则：自动领取微信红包并在结算页入账
-// 粘贴到 首页-订阅-本地订阅-应用规则-微信。请替换原自动领取规则组，避免重复启用旧的“结算页返回”规则。
-// 规则 3 使用 ledger 动作：入账成功后按红包账本设置返回；解析或返回动作失败时保留规则额度。
+// 粘贴到 首页-订阅-本地订阅-应用规则-微信。请替换原自动领取规则组，并停用其他返回规则，避免重复返回。
+// 规则 3 仅负责 ledger 入账；规则 4 通过 preKeys 等规则 3 成功后，延时 800ms 执行一次返回。可修改 actionDelay 控制等待时间。
 {
   id: 'com.tencent.mm',
   name: '微信',
@@ -23,7 +23,7 @@ const val LEDGER_RULE_EXAMPLE = """
   key: 5,
   enable: true,
   name: '功能类-自动领取红包并入账',
-  desc: '自动领取私聊/群聊红包，结算页成功入账后再返回',
+  desc: '自动领取私聊/群聊红包；规则 3 入账、规则 4 延时返回',
   fastQuery: true,
   rules: [
     {
@@ -95,6 +95,16 @@ const val LEDGER_RULE_EXAMPLE = """
       activityIds: [
         '.plugin.luckymoney.ui.LuckyMoney',
       ],
+    },
+    {
+      key: 4,
+      name: '入账后延时返回聊天对话框',
+      action: 'back',
+      actionDelay: 800,
+      preKeys: [3],
+      matchRoot: true,
+      matches: ['[text$="红包" || text$="紅包"]'],
+      activityIds: ['.plugin.luckymoney.ui.LuckyMoney'],
     },
   ],
   }],

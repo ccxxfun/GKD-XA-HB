@@ -48,7 +48,6 @@ fun LedgerSettingsPage() {
     var stripTexts by rememberSaveable { mutableStateOf(initial.stripTexts.joinToString("\n")) }
     var fallbackText by rememberSaveable { mutableStateOf(initial.fallbackText) }
     var groupBySender by rememberSaveable { mutableStateOf(initial.groupBySender) }
-    var autoBack by rememberSaveable { mutableStateOf(initial.autoBack) }
 
     fun save() {
         val config = initial.copy(
@@ -63,7 +62,6 @@ fun LedgerSettingsPage() {
             stripTexts = splitLines(stripTexts),
             fallbackText = fallbackText,
             groupBySender = groupBySender,
-            autoBack = autoBack,
         )
         val check = runCatching { LedgerRenderer.validate(config) }
         if (check.isFailure) {
@@ -199,11 +197,9 @@ fun LedgerSettingsPage() {
                         checked = groupBySender,
                         onCheckedChange = { groupBySender = it },
                     )
-                    TextSwitch(
-                        title = "入账后自动返回",
-                        subtitle = "提取成功后按返回键回到聊天；关闭后停在结果页",
-                        checked = autoBack,
-                        onCheckedChange = { autoBack = it },
+                    Text(
+                        text = "红包结果页返回由本地规则控制，可在结算规则中设置 actionDelay。此设置仅影响入账，不再触发返回。",
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
             }
