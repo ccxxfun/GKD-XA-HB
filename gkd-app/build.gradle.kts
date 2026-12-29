@@ -34,8 +34,8 @@ android {
         applicationId = "li.songe.gkdx"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // [GKD-HB:版本迁移] 1.6.3；版本号必须高于旧版才能请求覆盖安装。
-        versionCode = 175
-        versionName = "1.6.3"
+        versionCode = 176
+        versionName = "1.6.4"
 
         vectorDrawables {
             useSupportLibrary = true
