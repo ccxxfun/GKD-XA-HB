@@ -1,7 +1,7 @@
 # GKD-XA 源码整体审查报告
 
 > 审查日期：2026-11-25
-> 审查基线：GitHub 84593320z/GKD-XA 的 main，commit 8095c633e95b0b82adc8c41a9cf0df6de9937a8e（2026-11-21）
+> 审查基线：GitHub ccxxfun/GKD-XA-HB 的 main，commit 8095c633e95b0b82adc8c41a9cf0df6de9937a8e（2026-11-21）
 > 目标版本：1.5.4 / versionCode 155
 > 方法：远端源码静态审查、调用链核对、现有测试与 CI 契约检查
 > 范围：对隔离克隆 GKD-XA-audit-8095c633 审查；没有修改应用源码，没有调用 AI 服务商、安装 APK 或连接 Android 设备。
@@ -108,7 +108,7 @@ AiConfig.apiKey 是普通字符串 [SettingsStore.kt](../gkd-app/src/main/kotlin
 - source_type: command
 - source_ref: git ls-remote --symref origin HEAD 与克隆目录 git rev-parse HEAD
 - content_hash: Git commit 8095c633e95b0b82adc8c41a9cf0df6de9937a8e
-- repro_command: git ls-remote --symref https://github.com/84593320z/GKD-XA.git HEAD
+- repro_command: git ls-remote --symref https://github.com/ccxxfun/GKD-XA-HB.git HEAD
 - raw_excerpt: refs/heads/main -> 8095c633e95b0b82adc8c41a9cf0df6de9937a8e
 
 ### E-002：快照按钮→AI任务调用链

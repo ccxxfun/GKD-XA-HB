@@ -20,7 +20,7 @@ job signs the prebuilt APK without running Gradle. Local checks do not verify th
 
 The original `v1.2.7` predates release manifests and is missing from the
 channel history. Its APK has versionCode 101, verified against the binary
-manifest, the official certificate and the [tagged source](https://github.com/84593320z/GKD-XA/blob/34762d5fec1521b469999336198148e31d43b5de/app/build.gradle.kts).
+manifest, the official certificate and the [tagged source](https://github.com/ccxxfun/GKD-XA-HB/blob/34762d5fec1521b469999336198148e31d43b5de/app/build.gradle.kts).
 Only the exact original GitHub release, asset and SHA-256 are recognized.
 Other unrecorded tags without metadata or mismatched assets must stop publication.
 

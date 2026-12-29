@@ -2,7 +2,7 @@
 
 ## 上游基线
 
-- 仓库：<https://github.com/84593320z/GKD-XA>
+- 仓库：<https://github.com/ccxxfun/GKD-XA-HB>
 - 基线分支：`main`
 - 基线提交：`0a11b1413110ec0565e7eaab75af6fe0daddd01c`（上游 v1.6.1 / versionCode 162）
 - 本目录是基于上游干净工作树建立的 `ledger-port` 分支；旁边的 `GKD-XA-Upstream` 保持未修改，供逐项对照。

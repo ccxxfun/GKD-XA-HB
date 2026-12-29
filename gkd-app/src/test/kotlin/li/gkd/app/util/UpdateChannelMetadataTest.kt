@@ -54,7 +54,7 @@ class UpdateChannelMetadataTest {
             }
 
             assertEquals("$name.json downloadUrl 与版本不一致",
-                "https://github.com/84593320z/GKD-XA/releases/download/$tag/GKD-XA-$tag.apk",
+                "https://github.com/ccxxfun/GKD-XA-HB/releases/download/$tag/GKD-XA-$tag.apk",
                 version.downloadUrl)
 
             val head = version.versionLogs.firstOrNull()
@@ -106,7 +106,7 @@ class UpdateChannelMetadataTest {
             assertEquals("v$name\n$desc", changelog)
             assertEquals(VersionLog(name, 153, desc), version.versionLogs.first())
             assertEquals(listOf(153, 152), version.versionLogs.map { it.code })
-            assertEquals("https://github.com/84593320z/GKD-XA/releases/download/v$name/GKD-XA-v$name.apk",
+            assertEquals("https://github.com/ccxxfun/GKD-XA-HB/releases/download/v$name/GKD-XA-v$name.apk",
                 version.downloadUrl)
             assertTrue(version.fileSize > 1_000_000L)
             assertTrue(requireNotNull(version.sha256).matches(Regex("[a-f0-9]{64}")))

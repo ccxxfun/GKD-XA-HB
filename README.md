@@ -144,4 +144,4 @@
 
 问题与建议请提交到本仓库 Issues：
 
-<https://github.com/84593320z/GKD-XA/issues>
+<https://github.com/ccxxfun/GKD-XA-HB/issues>
