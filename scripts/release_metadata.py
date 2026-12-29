@@ -20,7 +20,7 @@ RELEASE_PACKAGE = "li.songe.gkdx"
 MIN_APK_SIZE = 1_000_000
 MAX_APK_SIZE = 256 * 1024 * 1024
 # Verified from the published v1.5.1 APK (SHA-256 2c23ecd1...328708).
-RELEASE_SIGNER_SHA256 = "9361daaec8ad21965fb3b658dcfc57ebaebfc0a06df157df6d60e0438e072ea9"
+RELEASE_SIGNER_SHA256 = "298850c6d48246ff31b328f754e8cad1fc49c19e5a9bbb92b5ac8ab813c79d37"
 
 # Keep the original spelling for GitHub asset URLs. Rank beta.2, beta-2 and beta2 alike.
 NUMBER = r"(0|[1-9][0-9]*)"
