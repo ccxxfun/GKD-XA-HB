@@ -933,7 +933,8 @@ class ReleaseMetadataTest(unittest.TestCase):
             self.audit_published(tag, 153, legacy_channel=dict(data, downloadUrl=release.download_url("v1.5.1")))
 
     def test_pre_manifest_history_requires_exact_published_apk(self):
-        repo = "ccxxfun/GKD-XA-HB"
+        # This historical asset belongs to upstream, not the current fork.
+        repo = "84593320z/GKD-XA"
         apk = dict(name="gkd-x-v1.2.7.apk", id=581087304, state="uploaded", size=3_559_584,
                    digest="sha256:6e97d231d97ffc013979844cf12034510dae6b9cd9bd11c61aa6b69d2aad11fd")
         old = dict(tag_name="v1.2.7", id=393614525, draft=False, prerelease=False, assets=[apk])
@@ -943,6 +944,7 @@ class ReleaseMetadataTest(unittest.TestCase):
                 return release.audit_published_release_versions(self.root, "v1.5.2", self.root, repository)
 
         self.assertEqual(release._pre_manifest_code(repo, old), 101)
+        self.assertIsNone(release._pre_manifest_code("ccxxfun/GKD-XA-HB", old))
         audit(old)
         with patch.object(release, "identity", return_value=(101, "1.5.2")), self.assertRaisesRegex(
                 ValueError, "exceed every published"):
