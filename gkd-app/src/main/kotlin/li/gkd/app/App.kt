@@ -120,7 +120,8 @@ data class AppMeta(
     // REPOSITORY_URL 结尾没有斜杠，原来那种「base + "tree/…"」的拼法会直接粘成 GKD-XAtree/…
     val commitUrl = if (tagName != null) "$REPOSITORY_URL/tree/$tagName" else "$REPOSITORY_URL/commit/$commitId"
     val isGkdChannel get() = channel == "gkd"
-    val updateEnabled get() = isGkdChannel
+    // [GKD-HB:上游同步] 按原定制版关闭应用内更新器，避免覆盖本地发布通道。
+    val updateEnabled get() = false
     val isBeta get() = versionName.contains("beta")
 }
 
@@ -395,6 +396,8 @@ class App : Application() {
         NotificationChannels.initialize()
         AppInfoRepository.initialize()
         initA11yFeat()
+        // [GKD-HB:红包账本] 重建每日企业微信推送任务；该调度器会按账本设置决定是否启用。
+        li.gkd.app.ledger.LedgerDailyPushScheduler.reschedule(this)
         initPrivilege()
         requestPrivilegeRecovery()
         appScope.launchLogged(Dispatchers.IO) {

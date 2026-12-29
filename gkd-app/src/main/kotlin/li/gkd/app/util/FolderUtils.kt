@@ -59,6 +59,9 @@ object FolderUtils {
         get() = filesDir.resolve("crash").autoMk()
     val crashTempFolder: File
         get() = filesDir.resolve("crash/temp").autoMk()
+    // [GKD-HB:红包账本] 每日 TXT 导出目录；账本数据库本身仍存于应用私有数据库。
+    val ledgerFolder: File
+        get() = filesDir.resolve("ledger").autoMk()
 
     val privateStoreFolder: File
         get() = app.filesDir.resolve("private-store").autoMk()

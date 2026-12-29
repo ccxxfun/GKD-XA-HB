@@ -459,4 +459,23 @@ class BackupFormatTest {
         assertTrue(snapshot.subsItems.all { it.enableUpdate })
     }
 
+    // [GKD-HB:红包账本] 账本设置保存在完整备份的标准 store 路径，旧归档缺项时不改变现有设置。
+    @Test
+    fun ledgerConfigUsesCanonicalFullBackupStorePathAndRoundTrips() {
+        val config = li.gkd.app.ledger.LedgerConfig.Default.copy(
+            fallbackText = "随喜",
+            wecomEnabled = true,
+            wecomWebhook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=restore-test",
+        )
+        val raw = kotlinx.serialization.json.Json.encodeToString(
+            li.gkd.app.ledger.LedgerConfig.serializer(), config,
+        )
+        val entries = li.gkd.app.ledger.captureLedgerBackupEntries(raw, includeRecords = false) {
+            error("Records are not requested and database must not be opened")
+        }
+        assertEquals(setOf("store/gongde_ledger.json"), entries.keys)
+        assertEquals(config, li.gkd.app.ledger.decodeLedgerConfig(raw))
+        assertEquals(config, li.gkd.app.ledger.decodeLedgerConfig(entries.getValue("store/gongde_ledger.json")))
+    }
+
 }

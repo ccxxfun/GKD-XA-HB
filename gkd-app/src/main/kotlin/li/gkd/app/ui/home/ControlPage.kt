@@ -53,6 +53,7 @@ import li.gkd.app.store.AppStore.actualA11yScopeAppList
 import li.gkd.app.store.AppStore.storeFlow
 import li.gkd.app.feature.log.ActionLogRoute
 import li.gkd.app.feature.log.ActivityLogRoute
+import li.gkd.app.feature.ledger.LedgerRoute
 import li.gkd.app.ui.AppConfigRoute
 import li.gkd.app.ui.PrivilegeServiceRoute
 import li.gkd.app.ui.WebViewRoute
@@ -274,6 +275,12 @@ fun useControlPage(): ScaffoldExt {
             }
 
             PreferenceGroup(title = stringResource(R.string.home_more_shortcuts)) {
+                // [GKD-HB:红包账本] 首页快捷入口。
+                SettingItem(
+                    title = "红包账本",
+                    subtitle = "查看红包记录、日报与统计",
+                    onClick = { mainVm.navigatePage(LedgerRoute) },
+                )
                 SettingItem(
                     title = stringResource(R.string.action_log_title),
                     subtitle = stringResource(R.string.action_log_description),

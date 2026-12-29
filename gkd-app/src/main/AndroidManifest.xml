@@ -330,6 +330,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- [GKD-HB:红包账本] 企业微信每日推送接收器；使用非精确 allow-while-idle 闹钟。 -->
+        <receiver
+            android:name="li.gkd.app.ledger.LedgerDailyPushReceiver"
+            android:exported="false" />
+
     </application>
 
 </manifest>

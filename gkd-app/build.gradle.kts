@@ -33,8 +33,9 @@ android {
     defaultConfig {
         applicationId = "li.songe.gkdx"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 162
-        versionName = "1.6.1"
+        // [GKD-HB:版本迁移] 1.6.3；版本号必须高于旧版才能请求覆盖安装。
+        versionCode = 175
+        versionName = "1.6.3"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -69,6 +70,18 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            // [GKD-HB:本机构建] Robolectric writes its Maven cache under the
+            // user home when given no repository override. Provision the Android
+            // runtime jars into a workspace directory and let Robolectric use
+            // its documented offline artifact properties file.
+            val localRobolectricJars = rootProject.layout.projectDirectory
+                .dir(".local-build-tools/robolectric-home/jars").asFile
+            val robolectricDependencies = rootProject.layout.projectDirectory
+                .file(".local-build-tools/robolectric-home/robolectric-deps.properties")
+            if (robolectricDependencies.asFile.isFile) {
+                it.systemProperty("robolectric.dependency.dir", localRobolectricJars.absolutePath)
+                it.systemProperty("robolectric-deps.properties", robolectricDependencies.asFile.absolutePath)
+            }
             // UpdateChannelMetadataTest runs the publisher and decodes its actual output.
             it.inputs.files(
                 rootProject.file("scripts/release_metadata.py"),
@@ -109,7 +122,9 @@ android {
     buildTypes {
         all {
             vcsInfo.include = false
-            versionNameSuffix = gitInfo.versionNameSuffix
+            // Release identity must not gain a beta/commit suffix. The tag and source
+            // version are the only version identity used by the APK and metadata.
+            versionNameSuffix = ""
         }
         release {
             isMinifyEnabled = true

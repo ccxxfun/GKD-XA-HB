@@ -69,6 +69,13 @@ import li.gkd.app.ui.WebViewPage
 import li.gkd.app.ui.WebViewRoute
 import li.gkd.app.feature.settings.WorkModePage
 import li.gkd.app.feature.settings.WorkModeRoute
+// [GKD-HB:红包账本] 账本、模板与企业微信设置页面路由。
+import li.gkd.app.feature.ledger.LedgerPage
+import li.gkd.app.feature.ledger.LedgerRoute
+import li.gkd.app.feature.ledger.LedgerSettingsPage
+import li.gkd.app.feature.ledger.LedgerSettingsRoute
+import li.gkd.app.feature.ledger.LedgerWeComSettingsPage
+import li.gkd.app.feature.ledger.LedgerWeComSettingsRoute
 import li.gkd.app.ui.home.HomePage
 import li.gkd.app.ui.home.BlockA11ySetupPage
 import li.gkd.app.ui.home.ActionToastPage
@@ -82,6 +89,10 @@ import li.gkd.app.ui.home.HomeRoute
 private fun NavEntryBuilder.mainRoutes() {
     entry<HomeRoute> { HomePage() }
     entry<WorkModeRoute> { WorkModePage() }
+    // [GKD-HB:红包账本] 路由注册点。
+    entry<LedgerRoute> { LedgerPage() }
+    entry<LedgerSettingsRoute> { LedgerSettingsPage() }
+    entry<LedgerWeComSettingsRoute> { LedgerWeComSettingsPage() }
     entry<AboutRoute> { AboutPage() }
     entry<LicensesRoute> { LicensesPage() }
     entry<ActionToastRoute>(transition = NavTransitions.Modal) { ActionToastPage() }

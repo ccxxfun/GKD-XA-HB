@@ -4,6 +4,7 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
+import android.util.Log
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import li.gkd.app.a11y.A11yRuntime
@@ -11,6 +12,9 @@ import li.gkd.app.a11y.currentActionAdmission
 import li.gkd.app.a11y.dispatchGestureAndAwait
 import li.gkd.app.priv.privilegeContextFlow
 import li.gkd.app.priv.toHidden
+import li.gkd.app.ledger.LedgerStore
+import li.gkd.app.ledger.RedPacketParser
+import li.gkd.app.ledger.collectScreenTexts
 import li.gkd.app.service.TrackService
 import li.gkd.app.util.ScreenUtils
 import kotlin.time.Duration.Companion.milliseconds
@@ -169,6 +173,31 @@ sealed class ActionPerformer(val action: String) {
         ): ActionResult = ActionResult(action, true)
     }
 
+    // [GKD-HB:红包账本] GKD 规则 action='ledger' 的执行入口。解析/存储失败返回 false，允许规则重试。
+    data object Ledger : ActionPerformer("ledger") {
+        override suspend fun perform(
+            node: AccessibilityNodeInfo,
+            locationProps: RawSubscription.LocationProps,
+        ): ActionResult {
+            val config = runCatching { LedgerStore.config() }.getOrNull()
+                ?: return ActionResult(action, false)
+            val texts = runCatching { collectScreenTexts(node) }.getOrNull()
+                ?: return ActionResult(action, false)
+            val packet = RedPacketParser.parse(texts, config)
+            if (packet == null) {
+                Log.w("GkdLedger", "红包页面解析失败，屏幕文本=${texts.joinToString(" | ")}")
+                return ActionResult(action, false)
+            }
+            val result = LedgerStore.record(packet, config)
+            if (!result.accepted) {
+                result.error?.let { Log.e("GkdLedger", "红包入账失败: $it") }
+                return ActionResult(action, false)
+            }
+            result.error?.let { Log.w("GkdLedger", it) }
+            return ActionResult(action, true)
+        }
+    }
+
     data object Swipe : ActionPerformer("swipe") {
         override suspend fun perform(
             node: AccessibilityNodeInfo,
@@ -209,6 +238,7 @@ sealed class ActionPerformer(val action: String) {
                 LongClick,
                 Back,
                 None,
+                Ledger,
                 Swipe,
             )
         }

@@ -598,10 +598,10 @@ class ReleaseMetadataTest(unittest.TestCase):
         (self.root / "gkd-app/build.gradle.kts").write_text('versionCode = 153; versionName = "1.5.2"', encoding="utf-8")
         (self.root / "CHANGELOG.md").write_text("## v1.5.2（2026-11-16）\nRelease\n\n## v1.5.1（2026-11-12）\nPrevious\n", encoding="utf-8")
         data = dict(versionCode=152, versionName="1.5.1", changelog="v1.5.1\nPrevious", fileSize=1_200_000,
-                    sha256="c" * 64, downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.1/GKD-XA-v1.5.1.apk",
+                    sha256="c" * 64, downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.1/GKD-XA-v1.5.1.apk",
                     versionLogs=[dict(code=152, name="1.5.1", desc="Previous")])
         beta = dict(versionCode=152, versionName="1.5.1-beta.1", changelog="v1.5.1-beta.1\nPrevious beta", fileSize=0,
-                    downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.1-beta.1/GKD-XA-v1.5.1-beta.1.apk",
+                    downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.1-beta.1/GKD-XA-v1.5.1-beta.1.apk",
                     versionLogs=[dict(code=152, name="1.5.1-beta.1", desc="Previous beta")])
         release.save(self.root / "version/stable.json", data)
         release.save(self.root / "version/beta.json", beta)
@@ -697,7 +697,7 @@ class ReleaseMetadataTest(unittest.TestCase):
         beta_out = release.load(out / "beta.json")
         manifest = release.load(out / "release-manifest.json")
         self.assertEqual((beta_out["versionCode"], beta_out["versionName"]), (153, "1.5.2-beta.1"))
-        self.assertEqual(beta_out["downloadUrl"], "https://github.com/84593320z/GKD-XA/releases/download/v1.5.2-beta.1/GKD-XA-v1.5.2-beta.1.apk")
+        self.assertEqual(beta_out["downloadUrl"], "https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.2-beta.1/GKD-XA-v1.5.2-beta.1.apk")
         self.assertEqual(beta_out["changelog"], "v1.5.2-beta.1\nBeta release")
         self.assertEqual(beta_out["versionLogs"][0], dict(code=153, name="1.5.2-beta.1", desc="Beta release"))
         self.assertEqual((beta_out["fileSize"], beta_out["sha256"]), (manifest["fileSize"], manifest["sha256"]))
@@ -933,7 +933,7 @@ class ReleaseMetadataTest(unittest.TestCase):
             self.audit_published(tag, 153, legacy_channel=dict(data, downloadUrl=release.download_url("v1.5.1")))
 
     def test_pre_manifest_history_requires_exact_published_apk(self):
-        repo = "84593320z/GKD-XA"
+        repo = "ccxxfun/GKD-XA-HB"
         apk = dict(name="gkd-x-v1.2.7.apk", id=581087304, state="uploaded", size=3_559_584,
                    digest="sha256:6e97d231d97ffc013979844cf12034510dae6b9cd9bd11c61aa6b69d2aad11fd")
         old = dict(tag_name="v1.2.7", id=393614525, draft=False, prerelease=False, assets=[apk])
@@ -1185,7 +1185,7 @@ class ReleaseMetadataTest(unittest.TestCase):
             versionCode=154,
             versionName="1.5.3-beta.1",
             changelog="v1.5.3-beta.1\nLater beta",
-            downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.3-beta.1/GKD-XA-v1.5.3-beta.1.apk",
+            downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.3-beta.1/GKD-XA-v1.5.3-beta.1.apk",
             versionLogs=[
                 dict(code=154, name="1.5.3-beta.1", desc="Later beta"),
                 dict(code=152, name="1.5.1-beta.1", desc="Previous beta"),
@@ -1211,7 +1211,7 @@ class ReleaseMetadataTest(unittest.TestCase):
             versionCode=153,
             versionName="1.5.2-beta.1",
             changelog="v1.5.2-beta.1\nConflicting beta",
-            downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.2-beta.1/GKD-XA-v1.5.2-beta.1.apk",
+            downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.2-beta.1/GKD-XA-v1.5.2-beta.1.apk",
             versionLogs=[
                 dict(code=153, name="1.5.2-beta.1", desc="Conflicting beta"),
                 dict(code=152, name="1.5.1-beta.1", desc="Previous beta"),
@@ -1241,7 +1241,7 @@ class ReleaseMetadataTest(unittest.TestCase):
             versionCode=153,
             versionName="1.5.2",
             changelog="v1.5.2\nMain intermediate release",
-            downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.2/GKD-XA-v1.5.2.apk",
+            downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.2/GKD-XA-v1.5.2.apk",
             versionLogs=[
                 dict(code=153, name="1.5.2", desc="Main intermediate release"),
                 dict(code=152, name="1.5.1", desc="Previous"),
@@ -1269,7 +1269,7 @@ class ReleaseMetadataTest(unittest.TestCase):
         release.save(version / "stable.json", stable)
         beta = dict(versionCode=152, versionName="1.5.1-beta.1", changelog="v1.5.1-beta.1\nPrevious beta",
                     fileSize=1_200_000, sha256="a" * 64,
-                    downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.1-beta.1/GKD-XA-v1.5.1-beta.1.apk",
+                    downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.1-beta.1/GKD-XA-v1.5.1-beta.1.apk",
                     versionLogs=[dict(code=152, name="1.5.1-beta.1", desc="Earlier"),
                                  dict(code=151, name="1.5.0-beta.1", desc="Oldest")])
         release.save(version / "beta.json", beta)
@@ -1324,7 +1324,7 @@ class ReleaseMetadataTest(unittest.TestCase):
             versionCode=153,
             versionName="1.5.2-beta.1",
             changelog="v1.5.2-beta.1\nBeta",
-            downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.2-beta.1/GKD-XA-v1.5.2-beta.1.apk",
+            downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.2-beta.1/GKD-XA-v1.5.2-beta.1.apk",
             versionLogs=[
                 dict(code=153, name="1.5.2-beta.1", desc="Beta"),
                 dict(code=152, name="1.5.1-beta.1", desc="Previous beta"),
@@ -1341,7 +1341,7 @@ class ReleaseMetadataTest(unittest.TestCase):
                 versionName="1.5.1-beta.1",
                 changelog="v1.5.1-beta.1\nPrevious beta",
                 fileSize=0,
-                downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.1-beta.1/GKD-XA-v1.5.1-beta.1.apk",
+                downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.1-beta.1/GKD-XA-v1.5.1-beta.1.apk",
                 versionLogs=[dict(code=152, name="1.5.1-beta.1", desc="Previous beta")],
             ),
         )
@@ -1351,7 +1351,7 @@ class ReleaseMetadataTest(unittest.TestCase):
             versionCode=153,
             versionName="1.5.2",
             changelog="v1.5.2\nStable",
-            downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.2/GKD-XA-v1.5.2.apk",
+            downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.2/GKD-XA-v1.5.2.apk",
             versionLogs=[
                 dict(code=153, name="1.5.2", desc="Stable"),
                 dict(code=152, name="1.5.1", desc="Previous"),
@@ -1368,7 +1368,7 @@ class ReleaseMetadataTest(unittest.TestCase):
         beta = main / "version/beta.json"
         newer = release.load(beta)
         newer.update(versionCode=154, versionName="1.5.2-beta.2", changelog="v1.5.2-beta.2\nNewer beta",
-                     downloadUrl="https://github.com/84593320z/GKD-XA/releases/download/v1.5.2-beta.2/GKD-XA-v1.5.2-beta.2.apk",
+                     downloadUrl="https://github.com/ccxxfun/GKD-XA-HB/releases/download/v1.5.2-beta.2/GKD-XA-v1.5.2-beta.2.apk",
                       versionLogs=[dict(code=154, name="1.5.2-beta.2", desc="Newer beta")])
         release.save(beta, newer)
         args = self.published_backfill_args()

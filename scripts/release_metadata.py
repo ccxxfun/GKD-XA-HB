@@ -106,7 +106,7 @@ def highest_published_tag(pages, channel):
 
 
 def download_url(tag):
-    return f"https://github.com/84593320z/GKD-XA/releases/download/{tag}/GKD-XA-{tag}.apk"
+    return f"https://github.com/ccxxfun/GKD-XA-HB/releases/download/{tag}/GKD-XA-{tag}.apk"
 
 
 def channel_metadata(root, code, name, tag):

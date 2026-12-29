@@ -16,6 +16,10 @@ import li.gkd.app.data.subscription.SubscriptionFileStore
 import li.gkd.app.data.subscription.SubscriptionPersistence
 import li.gkd.app.data.subscription.SubscriptionRepository
 import li.gkd.app.data.subscription.SubscriptionResult
+// [GKD-HB:红包账本] 可选领取记录与账本配置的备份/恢复。
+import li.gkd.app.ledger.LedgerConfig
+import li.gkd.app.ledger.LedgerRecordsBackup
+import li.gkd.app.ledger.LedgerStore
 import li.gkd.app.data.subscription.nextSubscriptionMtime
 import li.gkd.app.store.AppStore
 import li.gkd.app.text.UiStrings
@@ -36,6 +40,14 @@ import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption.WRITE
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
+
+// [GKD-HB:红包账本] 只在显式选择且归档中包含非空记录时恢复明细。
+internal fun readLedgerRecordsBackup(file: File, restoreSelected: Boolean): LedgerRecordsBackup? {
+    if (!restoreSelected || !file.isFile) return null
+    return LedgerStore.validateRecordsBackupJson(file.readText()).takeIf {
+        it.records.isNotEmpty() || it.pendingRecords.orEmpty().isNotEmpty()
+    }
+}
 
 internal fun backupDatabaseSnapshot(database: SubscriptionConfigSnapshot, failedIds: Set<Long>): SubscriptionConfigSnapshot =
     database.copy(subsItems = database.subsItems.map { if (it.id in failedIds) it.copy(enable = false) else it })
@@ -157,6 +169,9 @@ internal data class PreparedBackup(
     val dbData: SubscriptionConfigSnapshot?,
     val storeEntries: Map<String, String>,
     val subscriptions: List<RawSubscription>,
+    // [GKD-HB:红包账本] 在提交前完成校验，避免恢复过程中才发现账本归档无效。
+    val ledgerConfig: LedgerConfig? = null,
+    val ledgerRecords: LedgerRecordsBackup? = null,
 )
 
 data class BackupImportPreview internal constructor(
@@ -352,24 +367,34 @@ object BackupManager {
         confirmImport: suspend (BackupImportPreview) -> Boolean,
         confirmAi: suspend () -> Boolean,
         beforeApply: suspend () -> Unit = {},
+        restoreLedgerRecords: Boolean = false,
     ): BackupImportResult? {
-        val preview = prepareImport(uri)
+        val preview = prepareImport(uri, restoreLedgerRecords)
         if (!confirmImport(preview)) return null
         val includeAi = confirmAi()
         beforeApply()
         return withContext(Dispatchers.IO) { applyImport(preview, includeAi) }
     }
 
-    suspend fun exportData(onIncomplete: suspend (Int) -> Unit = {}): File = mutationMutex.withLock {
-        withContext(Dispatchers.IO) { exportLocked(FolderUtils.sharedDir) }
+    suspend fun exportData(onIncomplete: suspend (Int) -> Unit = {}): File =
+        exportData(includeLedgerRecords = false, onIncomplete = onIncomplete)
+
+    // [GKD-HB:红包账本] 显式开关重载，保留原上游 exportData(onIncomplete) 调用。
+    suspend fun exportData(
+        includeLedgerRecords: Boolean,
+        onIncomplete: suspend (Int) -> Unit = {},
+    ): File = mutationMutex.withLock {
+        withContext(Dispatchers.IO) { exportLocked(FolderUtils.sharedDir, includeLedgerRecords = includeLedgerRecords) }
     }.report(onIncomplete)
 
     /** A point-in-time settings/subscription/DB image; no live SQLite or WAL files are copied. */
-    suspend fun captureEntries(): Map<String, String> =
-        mutationMutex.withLock { captureEntriesLocked().entries }
+    suspend fun captureEntries(includeLedgerRecords: Boolean = false): Map<String, String> =
+        mutationMutex.withLock { captureEntriesLocked(includeLedgerRecords).entries }
 
-    private suspend fun captureEntriesLocked(): CapturedBackup =
+    private suspend fun captureEntriesLocked(includeLedgerRecords: Boolean = false): CapturedBackup =
         SubscriptionRepository.withBackupSnapshot { snapshot ->
+            // [GKD-HB:红包账本] 账本配置始终随完整备份；明细仅在勾选时写入。
+            val ledgerEntries = LedgerStore.captureBackupEntries(includeLedgerRecords)
             // The transaction prevents DB writers while the settings lock captures all values.
             Db.withTransaction {
                 val database = Db.subscriptionConfigStore.capture()
@@ -385,6 +410,7 @@ object BackupManager {
                     bodies.forEach { subs ->
                         put("subscription/${subs.id}.json", json.encodeToString(subs))
                     }
+                    putAll(ledgerEntries)
                 }
                 CapturedBackup(entries, missing.size)
             }
@@ -458,12 +484,16 @@ object BackupManager {
         withContext(Dispatchers.IO) {
             val directory = li.gkd.app.app.noBackupFilesDir.resolve("pre-upgrade-backups")
             check(directory.isDirectory || directory.mkdirs()) { "Cannot create pre-upgrade backup directory" }
-            exportLocked(directory, pruneHistory = true)
+            exportLocked(directory, pruneHistory = true, includeLedgerRecords = true)
         }
     }.report(onIncomplete)
 
-    private suspend fun exportLocked(directory: File, pruneHistory: Boolean = false): PublishedBackup {
-        val backup = captureEntriesLocked()
+    private suspend fun exportLocked(
+        directory: File,
+        pruneHistory: Boolean = false,
+        includeLedgerRecords: Boolean = false,
+    ): PublishedBackup {
+        val backup = captureEntriesLocked(includeLedgerRecords)
         val tempDir = FolderUtils.createGkdTempDir()
         try {
             backup.entries.forEach { (path, text) ->
@@ -481,7 +511,7 @@ object BackupManager {
         }
     }
 
-    suspend fun prepareImport(uri: Uri): BackupImportPreview = withContext(Dispatchers.IO) {
+    suspend fun prepareImport(uri: Uri, restoreLedgerRecords: Boolean = false): BackupImportPreview = withContext(Dispatchers.IO) {
         val tempDir = FolderUtils.createGkdTempDir()
         try {
             val zipFile = tempDir.resolve("file.zip")
@@ -498,7 +528,7 @@ object BackupManager {
                 throw IllegalArgumentException(UiStrings.backup_invalid_archive, e)
             }
             zipFile.delete()
-            val prepared = prepareBackup(unzipDir)
+            val prepared = prepareBackup(unzipDir, restoreLedgerRecords)
             currentCoroutineContext().ensureActive()
             val imported = prepared.storeEntries["store.json"]
                 ?.let { json.decodeFromString<li.gkd.app.data.settings.SettingsStore>(it) }
@@ -574,10 +604,12 @@ object BackupManager {
 
     private suspend fun applyPreparedBackup(prepared: PreparedBackup, includeAi: Boolean = false): BackupCommitResult<BackupImportResult> =
         SubscriptionRepository.withBackupTransaction(prepared.subscriptions) { archivedSubscriptions ->
-            AppStore.withBackupRestore(entries = {
-                selectImportStoreEntries(prepared.storeEntries, AppStore.exportBackupEntries(), includeAi)
-            }) { recordSettingsRestore ->
-                SubscriptionPersistence.withBodyTransaction { journal ->
+            // [GKD-HB:红包账本] 将账本恢复放在订阅和设置事务中，账本 writer 由 LedgerStore 暂停。
+            LedgerStore.withBackupRestore(prepared.ledgerConfig, prepared.ledgerRecords) { applyLedger ->
+                AppStore.withBackupRestore(entries = {
+                    selectImportStoreEntries(prepared.storeEntries, AppStore.exportBackupEntries(), includeAi)
+                }) { recordSettingsRestore ->
+                    SubscriptionPersistence.withBodyTransaction { journal ->
                     val current = Db.subscriptionConfigStore.capture()
                     val plan = planSubscriptionRestore(
                         database = completeSubscriptionMetadata(prepared.dbData, archivedSubscriptions),
@@ -614,17 +646,19 @@ object BackupManager {
                             body = body,
                         )
                     })
+                    applyLedger()
                     recordSettingsRestore()
                     BackupImportResult(
                         skippedCount = plan.skippedOrphanConfigs + skippedConfigs,
                         conflictingSubscriptions = backupConflictNames(plan.conflictingIds, archivedSubscriptions),
                         pendingRefreshItems = plan.pendingRefreshItems,
                     )
+                    }
                 }
             }
         }
 
-    private suspend fun prepareBackup(unzipDir: File): PreparedBackup =
+    private suspend fun prepareBackup(unzipDir: File, restoreLedgerRecords: Boolean): PreparedBackup =
         withContext(Dispatchers.IO) {
             val dbFile = unzipDir.resolve("db.json")
             val dbData = if (dbFile.exists() && dbFile.isFile) {
@@ -637,6 +671,14 @@ object BackupManager {
                 val file = unzipDir.resolve("store/$filename")
                 if (!file.exists() || !file.isFile) return@mapNotNull null
                 filename to file.readText()
+            }
+            // [GKD-HB:红包账本] 老备份缺少此路径时不恢复配置；记录明细默认不恢复。
+            val ledgerConfigFile = unzipDir.resolve("store/gongde_ledger.json")
+            val ledgerConfig = ledgerConfigFile.takeIf { it.isFile }?.let { file ->
+                withContext(Dispatchers.Default) { LedgerStore.decodeConfigBackup(file.readText()) }
+            }
+            val ledgerRecords = withContext(Dispatchers.Default) {
+                readLedgerRecordsBackup(unzipDir.resolve("ledger_records.json"), restoreLedgerRecords)
             }
             val subsDir = unzipDir.resolve("subscription")
             val subscriptions = if (subsDir.exists() && subsDir.isDirectory) {
@@ -663,6 +705,8 @@ object BackupManager {
                 dbData = dbData,
                 storeEntries = storeEntries.toMap(),
                 subscriptions = subscriptions,
+                ledgerConfig = ledgerConfig,
+                ledgerRecords = ledgerRecords,
             )
         }
 }

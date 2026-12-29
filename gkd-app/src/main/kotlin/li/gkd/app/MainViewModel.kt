@@ -374,7 +374,8 @@ class MainViewModel(savedStateHandle: SavedStateHandle) : BaseViewModel() {
     }
 
     /** Shared preview and consent path for external-open and Settings picker imports. */
-    suspend fun importBackup(uri: Uri): Boolean {
+    // [GKD-HB:红包账本] 外部打开默认不覆盖账本；设置页显式勾选时才恢复领取记录。
+    suspend fun importBackup(uri: Uri, restoreLedgerRecords: Boolean = false): Boolean {
         val result = BackupManager.importWithConsent(
             uri = uri,
             confirmImport = { preview ->
@@ -395,6 +396,7 @@ class MainViewModel(savedStateHandle: SavedStateHandle) : BaseViewModel() {
                 )
             },
             beforeApply = { toast(UiStrings.backup_import_progress) },
+            restoreLedgerRecords = restoreLedgerRecords,
         ) ?: return false
         val message = backupImportResultMessage(result)
         if (result.conflictingSubscriptions.isNotEmpty() || result.pendingRefreshItems.isNotEmpty() || result.refreshError != null) {

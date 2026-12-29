@@ -73,7 +73,8 @@ class SettingsVm : BaseViewModel() {
         app.applyPredictiveBackEnabled(enabled)
     }
 
-    suspend fun exportBackup(): File = BackupManager.exportData { count ->
+    // [GKD-HB:红包账本] 转发用户在备份选项弹窗中选择的记录开关。
+    suspend fun exportBackup(includeLedgerRecords: Boolean = false): File = BackupManager.exportData(includeLedgerRecords) { count ->
         MainActivity.awaitCurrentResumed().mainVm.dialogRequests.showMessage(
             title = UiStrings.backup_export,
             text = UiStrings.backup_export_missing_bodies(count),

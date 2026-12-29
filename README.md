@@ -76,7 +76,7 @@
 
 | 项目 | 说明 |
 | ---- | ---- |
-| 本仓库 | [84593320z/GKD-XA](https://github.com/84593320z/GKD-XA) |
+| 本仓库 | [ccxxfun/GKD-XA-HB](https://github.com/ccxxfun/GKD-XA-HB) |
 | 当前上游 | [gkd-kit/gkd](https://github.com/gkd-kit/gkd) |
 | AI 生成规则上游 | [fjjzy/gkd-plus](https://github.com/fjjzy/gkd-plus)（GPL-3.0） |
 | 同步范围 | 仅跟进 GKD 与 gkd-plus；gkd-miuix 仅为历史代码来源 |
@@ -86,7 +86,7 @@
 
 ## 安装
 
-从本仓库 [Releases](https://github.com/84593320z/GKD-XA/releases) 下载安装包。
+从本仓库 [Releases](https://github.com/ccxxfun/GKD-XA-HB/releases) 下载安装包。**1.6.3 起与旧版本不兼容，升级前请先导出完整备份，不能通过卸载旧版解决升级问题。**
 
 构建需要 JDK 21 与 Android SDK 37，Gradle wrapper 使用仓库固定版本。发布包需配置固定签名；日常验证可用 `assembleGkdPerf`。升级前请导出备份，Android 不保证能覆盖安装较低版本，v1.5.2 私有目录也不由旧版直接读取。
 

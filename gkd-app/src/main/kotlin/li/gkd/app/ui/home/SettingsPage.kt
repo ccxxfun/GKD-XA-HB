@@ -60,6 +60,8 @@ import li.gkd.app.notif.ActionTipNotif
 import li.gkd.app.notif.replaceNotificationTemplate
 import li.gkd.app.feature.settings.AboutRoute
 import li.gkd.app.feature.settings.AdvancedPageRoute
+// [GKD-HB:红包账本] 设置备份选项与账本页面入口。
+import li.gkd.app.feature.ledger.LedgerRoute
 import li.gkd.app.ui.BlockA11yAppListRoute
 import li.gkd.app.ui.PrivilegeServiceRoute
 import li.gkd.app.ui.component.GkFullscreenDialog
@@ -301,20 +303,15 @@ fun useSettingsPage(): ScaffoldExt {
 
     // ---------------- 备份恢复 ----------------
     var showBackupDlg by rememberSaveable { mutableStateOf(false) }
+    var showImportBackupOptions by rememberSaveable { mutableStateOf(false) }
     var showExportBackupDlg by rememberSaveable { mutableStateOf(false) }
     if (showBackupDlg) {
         TextListDialog(
             onDismiss = { showBackupDlg = false },
             textList = listOf(
                 stringResource(R.string.backup_import_label) to {
-                    actionScope.launchUi {
-                        val uri = mainVm.activityResults.openDocument(ZIP_MIME_TYPE)
-                        if (uri == null) {
-                            toast(UiStrings.file_not_selected)
-                            return@launchUi
-                        }
-                        mainVm.importBackup(uri)
-                    }
+                    showBackupDlg = false
+                    showImportBackupOptions = true
                 },
                 stringResource(R.string.backup_export) to {
                     showBackupDlg = false
@@ -323,42 +320,66 @@ fun useSettingsPage(): ScaffoldExt {
             )
         )
     }
-    if (showExportBackupDlg) {
-        TextListDialog(
-            onDismiss = { showExportBackupDlg = false },
-            textList = listOf(
-                stringResource(R.string.backup_share_to_app) to {
-                    actionScope.launchUi {
-                        if (!mainVm.dialogRequests.confirm(
-                                title = UiStrings.backup_share_full_confirm,
-                                text = UiStrings.backup_full_credentials_warning,
-                                confirmText = UiStrings.backup_share_continue,
-                            )
-                        ) return@launchUi
-                        val file = vm.exportBackup()
-                        MainActivity.awaitCurrentResumed().shareFile(file, UiStrings.backup_share)
+    // [GKD-HB:红包账本] 记录恢复默认关闭；未勾选、无记录或空记录归档都不覆盖本机明细。
+    if (showImportBackupOptions) {
+        BackupOptionsDialog(
+            title = "导入备份",
+            optionTitle = "恢复红包账本记录（含待确认红包）",
+            description = "仅当归档含非空红包记录时替换本机记录；旧备份、空记录和未勾选时保留本机账本。",
+            primaryActionTitle = "选择备份文件",
+            onDismiss = { showImportBackupOptions = false },
+            onPrimaryAction = { restoreLedgerRecords ->
+                showImportBackupOptions = false
+                actionScope.launchUi {
+                    val uri = mainVm.activityResults.openDocument(ZIP_MIME_TYPE)
+                    if (uri == null) {
+                        toast(UiStrings.file_not_selected)
+                        return@launchUi
                     }
-                },
-                stringResource(R.string.action_save_to_downloads) to {
-                    actionScope.launchUi {
-                        if (!mainVm.dialogRequests.confirm(
-                                title = UiStrings.backup_save_full_confirm,
-                                text = UiStrings.backup_full_credentials_warning,
-                                confirmText = UiStrings.backup_save_continue,
-                            )
-                        ) return@launchUi
-                        FolderUtils.saveBackupToDownloads(
-                            create = vm::exportBackup,
-                            delete = FolderUtils::deleteSharedFile,
-                        ) { file ->
-                            MainActivity.awaitCurrentResumed().saveFileToDownloads(file)
-                        }
-                    }
-                },
-            )
+                    mainVm.importBackup(uri, restoreLedgerRecords)
+                }
+            },
         )
     }
-
+    // [GKD-HB:红包账本] 导出时通过临时选项决定是否附加账本明细。
+    if (showExportBackupDlg) {
+        BackupOptionsDialog(
+            title = "导出备份",
+            optionTitle = "包含红包账本记录（含待确认红包）",
+            description = "红包账本设置始终随完整备份保存；勾选后额外包含全部红包领取记录。",
+            primaryActionTitle = "分享到其他应用",
+            onDismiss = { showExportBackupDlg = false },
+            onPrimaryAction = { includeLedgerRecords ->
+                showExportBackupDlg = false
+                actionScope.launchUi {
+                    if (!mainVm.dialogRequests.confirm(
+                            title = UiStrings.backup_share_full_confirm,
+                            text = UiStrings.backup_full_credentials_warning,
+                            confirmText = UiStrings.backup_share_continue,
+                        )
+                    ) return@launchUi
+                    val file = vm.exportBackup(includeLedgerRecords)
+                    MainActivity.awaitCurrentResumed().shareFile(file, UiStrings.backup_share)
+                }
+            },
+            secondaryActionTitle = stringResource(R.string.action_save_to_downloads),
+            onSecondaryAction = { includeLedgerRecords ->
+                showExportBackupDlg = false
+                actionScope.launchUi {
+                    if (!mainVm.dialogRequests.confirm(
+                            title = UiStrings.backup_save_full_confirm,
+                            text = UiStrings.backup_full_credentials_warning,
+                            confirmText = UiStrings.backup_save_continue,
+                        )
+                    ) return@launchUi
+                    FolderUtils.saveBackupToDownloads(
+                        create = { vm.exportBackup(includeLedgerRecords) },
+                        delete = FolderUtils::deleteSharedFile,
+                    ) { file -> MainActivity.awaitCurrentResumed().saveFileToDownloads(file) }
+                }
+            },
+        )
+    }
     val scrollKey = rememberSaveable { mutableIntStateOf(0) }
     val scrollState = useScrollBehaviorState(scrollKey)
     val miuixScrollBehavior = MiuixScrollBehavior()
@@ -709,6 +730,8 @@ fun useSettingsPage(): ScaffoldExt {
                 SettingItem(title = stringResource(R.string.backup_restore), onClick = {
                     showBackupDlg = true
                 })
+                // [GKD-HB:红包账本] 设置页备用入口，首页另提供快捷入口。
+                SettingItem(title = "红包账本", onClick = { mainVm.navigatePage(LedgerRoute) })
 
                 SettingItem(title = stringResource(R.string.about_title), onClick = {
                     mainVm.navigatePage(AboutRoute)
